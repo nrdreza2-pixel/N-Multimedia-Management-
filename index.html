@@ -74,6 +74,17 @@ nav .plus{background:var(--blue);color:#fff;width:58px;height:58px;border-radius
 .send{background:var(--blue);color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;align-self:flex-end}
 .sugg{display:flex;gap:8px;flex-wrap:wrap}
 .sugg button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:13.5px}
+.ov{position:absolute;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:6}.ov.open{display:flex}
+.tbody{flex:1;overflow-y:auto;padding:4px 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
+.seg{display:flex;gap:8px;overflow-x:auto;margin:14px 0 2px;padding-bottom:4px}
+.seg button{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 16px;white-space:nowrap}
+.seg button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.out{white-space:pre-wrap;line-height:1.6;word-wrap:break-word}
+.tk{display:flex;align-items:center;gap:12px;padding:12px 14px}.tk span{flex:1}.tk .dn{text-decoration:line-through;color:var(--mut)}.tk button{font-size:20px}
+.mu{color:var(--mut);font-size:12.5px}
+.cdisp{background:var(--bg);border-radius:14px;padding:16px;font-size:30px;text-align:right;min-height:68px;overflow-x:auto;margin-bottom:10px}
+.ck{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ck button{background:var(--bg);border-radius:14px;padding:16px 0;font-size:21px;font-weight:600}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#1b2340;color:#fff;padding:10px 18px;border-radius:14px;z-index:9}
 @media(prefers-reduced-motion:no-preference){.tile,.row,.btn,.chip{transition:transform .12s}.tile:active,.row:active,.btn:active{transform:scale(.97)}}
 </style>
 </head>
@@ -86,6 +97,7 @@ nav .plus{background:var(--blue);color:#fff;width:58px;height:58px;border-radius
     <div id="msgs"></div>
     <div class="cin"><textarea id="inp" rows="1" placeholder="Ask anything..."></textarea><button class="send" data-act="send" aria-label="Send">&#10148;</button></div>
   </section>
+  <section id="tool" class="ov" aria-label="Tool"><div class="chead"><button class="ic" data-act="closeTool" aria-label="Back">&#8592;</button><b id="ttl"></b></div><div id="tbody" class="tbody"></div></section>
 </div>
 <script>
 const $=s=>document.querySelector(s);
@@ -96,7 +108,8 @@ const SUB=[
  {id:'yt',n:'YouTube Manager',e:'▶️'},{id:'img',n:'AI Image Generator',e:'🎨'},
  {id:'task',n:'Task Manager',e:'✅'},{id:'file',n:'File Manager',e:'📁'},
  {id:'cap',n:'Caption Writer',e:'✍️'},{id:'key',n:'Keyword Research',e:'🔎'},
- {id:'cal',n:'Calculator',e:'🧮'},{id:'note',n:'Notes',e:'📝'}];
+ {id:'cal',n:'Calculator',e:'🧮'},{id:'note',n:'Notes',e:'📝'},
+ {id:'prompt',n:'Prompt Generator',e:'💡'},{id:'music',n:'Music Scripts',e:'🎵'},{id:'carou',n:'Insta Carousel',e:'🖼️'}];
 const MOD=[
  {id:'social',n:'Social Media Manager',s:'Social Media\nManager',d:'Manage all your social accounts in one place',e:'📈',bg:'#ffe08a',cat:'Social Media'},
  {id:'studio',n:'AI Creative Studio',s:'AI Creative\nStudio',d:'Generate images, videos & more with AI',e:'🖼️',bg:'#d9ccff',cat:'AI Tools'},
@@ -147,7 +160,8 @@ function tools(){
   return `<div class="top"><button class="ic" data-act="go" data-id="home" aria-label="Back">‹</button><h1>All Tools</h1></div>
   <div class="hero"><b>N Multimedia Management</b>Advanced Tools for a Smarter You</div>
   <div class="chips">${CATS.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-act="cat" data-id="${c}">${c}</button>`).join('')}</div>
-  ${list.map(modRow).join('')}`;
+  ${list.map(modRow).join('')}
+  <h3 class="sec">Ready-to-use tools</h3><div class="grid">${SUB.filter(t=>toolReady(t.id)).map(t=>tile(t)).join('')}</div>`;
 }
 function activity(){
   return `<div class="top"><h1>Activity</h1></div>${log.length?log.map(l=>`<div class="card"><h4>${esc(l.t)}</h4><p>${new Date(l.at).toLocaleString()}</p></div>`).join(''):'<p class="empty">Nothing yet. Your recent actions will show up here.</p>'}`;
@@ -160,7 +174,7 @@ function settings(){
    <button class="btn" data-act="addKey">Add key</button>
    <p style="margin:10px 0 0"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--blue)">Get a free key ↗</a></p>
    ${keys.map((k,i)=>`<div class="key"><span>Key ${i+1} · …${esc(k.slice(-4))}</span><button data-act="delKey" data-id="${i}">Remove</button></div>`).join('')}</div>
-  <div class="card"><h4>AI model</h4><input id="model" value="${esc(store.get('model','gemini-2.5-flash'))}" aria-label="Model name"><p>Change this if Google renames or retires the model.</p></div>
+  <div class="card"><h4>AI model</h4><input id="model" value="${esc(store.get('model','gemini-3.5-flash-lite'))}" aria-label="Model name"><p>Change this if Google renames or retires the model.</p></div>
   <div class="card"><h4>Theme</h4><select id="theme" aria-label="Theme">${['auto','light','dark'].map(t=>`<option ${store.get('theme','auto')===t?'selected':''}>${t}</option>`).join('')}</select></div>`;
 }
 function nav(){
@@ -172,7 +186,7 @@ function render(){
   const m=$('#main');const st=m.scrollTop;m.innerHTML=f();m.scrollTop=st;nav();
   const q=$('#q');if(q){q.oninput=e=>{S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)}}
   const th=$('#theme');if(th)th.onchange=e=>{store.set('theme',e.target.value);applyTheme()};
-  const md=$('#model');if(md)md.onchange=e=>store.set('model',e.target.value.trim()||'gemini-2.5-flash');
+  const md=$('#model');if(md)md.onchange=e=>store.set('model',e.target.value.trim()||'gemini-3.5-flash-lite');
 }
 function applyTheme(){const t=store.get('theme','auto');t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)}
 
@@ -183,12 +197,13 @@ function drawChat(){
    +hist.map(m=>`<div class="m ${m.r}">${fmt(m.t)}</div>`).join('')+(S.pend?'<div class="m a">…</div>':'');
   box.scrollTop=box.scrollHeight;
 }
-async function gemini(){
+async function gemini(contents,sys){
+  contents=contents||hist.slice(-20).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}));sys=sys||SYS;
   const keys=store.get('keys',[]);if(!keys.length)throw new Error('NOKEY');
-  const model=store.get('model','gemini-2.5-flash');let last='';
+  const model=store.get('model','gemini-3.5-flash-lite');let last='';
   for(let i=0;i<keys.length;i++){
     const idx=(S.kIdx+i)%keys.length;
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':keys[idx]},body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:hist.slice(-20).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}))})});
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':keys[idx]},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents})});
     if(r.ok){const j=await r.json();S.kIdx=idx;return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')||'(Empty reply, try rephrasing.)'}
     const e=await r.json().catch(()=>({}));last=`${r.status}: ${e.error?.message||'request failed'}`;
     if(![429,403,503].includes(r.status))break;
@@ -203,6 +218,55 @@ async function send(text){
   S.pend=false;store.set('chat',hist.slice(-60));drawChat();
 }
 
+/* tools */
+const AIT={
+ yt:{n:'YouTube Manager',ph:'Video topic or idea',m:[['Titles','Write 10 click-worthy YouTube titles (under 70 characters each) for this video: '],['Description','Write a YouTube description with a strong first two lines, key points and 8 hashtags for this video: '],['Tags','Write 25 YouTube tags, comma separated, most important first, for this video: '],['Script','Write a 60-second YouTube Shorts script with a hook, body and call to action for: ']]},
+ cap:{n:'Caption Writer',ph:'What is the post about?',m:[['Facebook','Write 3 Facebook captions with emojis and a question that starts comments, for: '],['Instagram','Write 3 Instagram captions with 10 relevant hashtags, for: '],['TikTok','Write 3 short punchy TikTok captions with hashtags, for: ']]},
+ key:{n:'Keyword Research',ph:'Niche or topic',m:[['Keywords','List 30 search keywords people use for this niche, grouped by intent (informational, buying, trending), for: '],['Content ideas','Suggest 15 video or post ideas with a one-line angle each, for the niche: ']]},
+ prompt:{n:'Prompt Generator',ph:'Describe the scene or idea',m:[['Image','Write 3 detailed English prompts for an AI image generator (style, lighting, composition, camera) for: '],['Video','Write 3 detailed English prompts for an AI video generator (motion, camera moves, mood, 5-8 seconds) for: ']]},
+ music:{n:'Music Scripts',ph:'Song theme, mood or style',m:[['Lyrics','Write original song lyrics with verse, chorus and bridge for this theme: '],['Style prompt','Write a music generator style prompt (genre, tempo, instruments, vocals, mood) plus a title and a short lyric outline for: ']]},
+ carou:{n:'Insta Carousel',ph:'Carousel topic',m:[['5 slides','Write an Instagram carousel of 5 slides: a hook slide, 3 value slides and a closing call to action. Give short slide text and a caption with hashtags for: '],['8 slides','Write an Instagram carousel of 8 slides: a hook slide, 6 value slides and a closing call to action. Give short slide text and a caption with hashtags for: ']]}
+};
+const LOCAL={task:'Task Manager',note:'Notes',cal:'Calculator'};
+const LANGS=[['Same language as my input',''],['বাংলা','Reply in Bengali. '],['English','Reply in English. ']];
+let T={},tasks=store.get('tasks',[]),notes=store.get('notes',[]);
+const toolReady=id=>!!(AIT[id]||LOCAL[id]);
+function toast(m){const d=document.createElement('div');d.id='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
+function openTool(id){T={id,mode:0,lang:0,inp:'',out:'',busy:false,ni:null,draft:'',ex:''};$('#ttl').textContent=(AIT[id]||{n:LOCAL[id]}).n;paint();$('#tool').classList.add('open')}
+function keep(){const a=$('#tin');if(a)T.inp=a.value;const l=$('#tlang');if(l)T.lang=+l.value;const b=$('#nbody');if(b&&T.ni==null)T.draft=b.value}
+function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView})[T.id]()}
+function aiView(){const c=AIT[T.id];
+  return `<div class="seg">${c.m.map((x,i)=>`<button class="${i===T.mode?'on':''}" data-x="mode" data-i="${i}">${x[0]}</button>`).join('')}</div>
+  <div class="card"><textarea id="tin" rows="3" placeholder="${c.ph}" aria-label="${c.ph}">${esc(T.inp)}</textarea>
+  <select id="tlang" aria-label="Language">${LANGS.map((l,i)=>`<option value="${i}" ${i===T.lang?'selected':''}>${l[0]}</option>`).join('')}</select>
+  <button class="btn" data-x="run">${T.busy?'Working…':'Generate'}</button></div>
+  ${T.out?`<div class="card"><div class="out">${fmt(T.out)}</div><div class="sugg" style="margin-top:12px"><button data-x="copy">Copy</button><button data-x="tonote">Save to Notes</button></div></div>`:''}`}
+function taskView(){return `<div class="card"><input id="tnew" placeholder="Add a task" aria-label="New task"><button class="btn" data-x="addTask">Add task</button></div>`+(tasks.length?tasks.map((t,i)=>`<div class="card tk"><button data-x="togTask" data-i="${i}" aria-label="Mark done">${t.d?'✅':'⬜'}</button><span class="${t.d?'dn':''}">${esc(t.t)}</span><button data-x="delTask" data-i="${i}" aria-label="Delete task">✕</button></div>`).join(''):'<p class="empty">No tasks yet. Add your first one above.</p>')}
+function noteView(){const n=T.ni;return `<div class="card"><textarea id="nbody" rows="6" placeholder="Write a note..." aria-label="Note">${esc(n!=null?notes[n].t:T.draft)}</textarea><button class="btn" data-x="saveNote">${n!=null?'Update note':'Save note'}</button>${n!=null?' <button class="chip" data-x="newNote">New note</button>':''}</div>`+(notes.length?notes.map((x,i)=>`<div class="card tk"><button data-x="editNote" data-i="${i}" style="text-align:left;flex:1;font-size:15px"><b>${esc(x.t.split('\n')[0].slice(0,50))}</b><br><span class="mu">${new Date(x.at).toLocaleDateString()}</span></button><button data-x="delNote" data-i="${i}" aria-label="Delete note">✕</button></div>`).join(''):'<p class="empty">No notes yet.</p>')}
+function calcView(){const k=['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','⌫','='];return `<div class="card"><div class="cdisp">${esc(T.ex||'0')}</div><div class="ck">${k.map(x=>`<button data-x="key" data-k="${x}">${x==='*'?'×':x==='/'?'÷':x}</button>`).join('')}</div></div>`}
+async function runAI(){keep();const c=AIT[T.id];if(!T.inp.trim()||T.busy)return;T.busy=true;T.out='';paint();
+  try{T.out=await gemini([{role:'user',parts:[{text:LANGS[T.lang][1]+c.m[T.mode][1]+T.inp.trim()}]}],'You are a helpful assistant for a Bengali and English content creator. Give ready-to-use output with no preamble.');addLog(c.n+': '+T.inp.trim().slice(0,40))}
+  catch(e){T.out=e.message==='NOKEY'?'No Gemini key yet. Open Settings and add a free key, then try again.':'Could not get a reply. '+e.message}
+  T.busy=false;paint()}
+$('#tool').addEventListener('click',e=>{
+  const c=e.target.closest('[data-act="closeTool"]');if(c){$('#tool').classList.remove('open');return}
+  const el=e.target.closest('[data-x]');if(!el)return;const a=el.dataset.x,i=+el.dataset.i;
+  if(a==='mode'){keep();T.mode=i;T.out='';paint()}
+  else if(a==='run')runAI();
+  else if(a==='copy')navigator.clipboard.writeText(T.out).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));
+  else if(a==='tonote'){notes.unshift({t:T.out,at:Date.now()});store.set('notes',notes);toast('Saved to Notes')}
+  else if(a==='addTask'){const v=$('#tnew').value.trim();if(v){tasks.unshift({t:v,d:false});store.set('tasks',tasks);addLog('Added task: '+v.slice(0,40));paint()}}
+  else if(a==='togTask'){tasks[i].d=!tasks[i].d;store.set('tasks',tasks);paint()}
+  else if(a==='delTask'){tasks.splice(i,1);store.set('tasks',tasks);paint()}
+  else if(a==='saveNote'){const v=$('#nbody').value.trim();if(!v)return;if(T.ni!=null)notes[T.ni].t=v;else notes.unshift({t:v,at:Date.now()});T.ni=null;T.draft='';store.set('notes',notes);paint();toast('Saved')}
+  else if(a==='editNote'){T.ni=i;paint()}
+  else if(a==='newNote'){T.ni=null;T.draft='';paint()}
+  else if(a==='delNote'){notes.splice(i,1);if(T.ni===i)T.ni=null;store.set('notes',notes);paint()}
+  else if(a==='key'){const k=el.dataset.k;if(T.ex==='Error')T.ex='';
+    if(k==='C')T.ex='';else if(k==='⌫')T.ex=T.ex.slice(0,-1);
+    else if(k==='='){if(/^[0-9+\-*/.() ]+$/.test(T.ex)){try{const r=Function('"use strict";return ('+T.ex+')')();T.ex=Number.isFinite(r)?String(parseFloat(r.toPrecision(12))):'Error'}catch{T.ex='Error'}}}
+    else T.ex+=k;paint()}
+});
 /* actions */
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
@@ -212,6 +276,7 @@ document.addEventListener('click',e=>{
   else if(act==='edit'){S.edit=!S.edit;render()}
   else if(act==='fav'){S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):[...S.fav,id];store.set('fav',S.fav);render()}
   else if(act==='mod'&&id==='ai'||act==='openChat'){$('#chat').classList.add('open');drawChat();setTimeout(()=>$('#inp').focus(),50)}
+  else if(act==='sub'&&toolReady(id))openTool(id);
   else if(act==='mod'||act==='sub'){const x=[...MOD,...SUB].find(v=>v.id===id);alert((x.n)+'\n\nComing in the next phase.')}
   else if(act==='closeChat')$('#chat').classList.remove('open');
   else if(act==='clearChat'){if(confirm('Clear this conversation?')){hist=[];store.set('chat',[]);drawChat()}}
