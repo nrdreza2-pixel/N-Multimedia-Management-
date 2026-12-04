@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5cff">
+<title>N Multimedia Management</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5fb;--card:#fff;--ink:#1b2340;--mut:#6b7390;--line:#e4e8f3;--blue:#1f5cff;--yel:#ffc83d;--sh:0 4px 14px rgba(40,60,120,.10);color-scheme:light}
+:root[data-theme=dark]{--bg:#0e1322;--card:#182038;--ink:#eef1fb;--mut:#9aa3c2;--line:#27314f;--sh:0 4px 14px rgba(0,0,0,.35);color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1322;--card:#182038;--ink:#eef1fb;--mut:#9aa3c2;--line:#27314f;--sh:0 4px 14px rgba(0,0,0,.35);color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:"Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#app{max-width:560px;margin:0 auto;height:100%;display:flex;flex-direction:column;position:relative}
+main{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 110px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.top h1{margin:0;font-size:19px;line-height:1.1;flex:1;text-align:center}
+.top h1 small{display:block;font-weight:500;font-size:14px}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px}
+.pro{background:var(--yel);color:#4a3200;font-weight:700;border-radius:14px;padding:5px 12px;font-size:14px}
+.welcome{background:linear-gradient(120deg,#ffd45c,#ffb92e);border-radius:22px;padding:18px;color:#2b2100;display:flex;align-items:center;gap:8px;box-shadow:var(--sh)}
+.welcome h2{margin:0 0 2px;font-size:24px}.welcome p{margin:0 0 4px}.welcome b{font-size:13px}
+.welcome .big{font-size:64px;margin-left:auto}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 14px;margin:14px 0;box-shadow:var(--sh)}
+.search input{flex:1;border:0;background:none;color:var(--ink);font:inherit;padding:8px 0}
+.aibar{background:linear-gradient(110deg,#1f5cff,#6a4dff);border-radius:22px;padding:16px;color:#fff;display:flex;align-items:center;gap:14px;box-shadow:var(--sh)}
+.aibar .big{font-size:52px}.aibar h3{margin:0;font-size:21px}.aibar p{margin:2px 0 10px;opacity:.92;font-size:14px}
+.btn{background:var(--yel);color:#3a2900;font-weight:700;border-radius:14px;padding:9px 18px;display:inline-block}
+h3.sec{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px;font-size:18px}
+h3.sec button{font-size:14px;font-weight:600;color:var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.tile{background:var(--card);border-radius:18px;padding:12px 4px 10px;text-align:center;box-shadow:var(--sh);font-size:12.5px;line-height:1.2;position:relative;min-height:92px}
+.tile .e{font-size:30px;display:block;margin-bottom:6px}
+.tile.sel{outline:3px solid var(--blue)}.tile.off{opacity:.55}
+.tile i{position:absolute;top:5px;right:7px;font-style:normal;color:var(--blue);font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:14px 0;padding-bottom:4px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:7px 16px;white-space:nowrap;box-shadow:var(--sh)}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.hero{background:linear-gradient(110deg,#1f5cff,#2b8cff);border-radius:22px;padding:18px;color:#fff;margin-bottom:6px;box-shadow:var(--sh)}
+.hero b{font-size:19px;display:block}
+.row{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:20px;padding:13px;margin-top:11px;box-shadow:var(--sh);width:100%;text-align:left}
+.row .em{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:30px;flex:none}
+.row b{display:block;font-size:16.5px}.row span{color:var(--mut);font-size:13.5px}
+.row .go{margin-left:auto;color:var(--mut);font-size:22px}
+nav{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-end;padding:8px 6px calc(env(safe-area-inset-bottom,0px) + 8px);box-shadow:0 -6px 20px rgba(40,60,120,.08)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mut);min-width:60px}
+nav button span{font-size:23px}nav button.on{color:var(--blue);font-weight:700}
+nav .plus{background:var(--blue);color:#fff;width:58px;height:58px;border-radius:50%;font-size:32px;min-width:0;justify-content:center;margin-top:-30px;box-shadow:0 6px 16px rgba(31,92,255,.45);border:4px solid var(--bg)}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-top:12px;box-shadow:var(--sh)}
+.card h4{margin:0 0 6px;font-size:16.5px}.card p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.card input,.card select,.card textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;margin-bottom:8px}
+.key{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.key button{margin-left:auto;color:#d33;font-weight:600}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+/* chat */
+#chat{position:absolute;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:5}
+#chat.open{display:flex}
+.chead{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.chead b{flex:1;font-size:17px}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:10px 14px;border-radius:18px;line-height:1.5;word-wrap:break-word;white-space:pre-wrap}
+.m.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px}
+.m.a{align-self:flex-start;background:var(--card);box-shadow:var(--sh);border-bottom-left-radius:6px}
+.m code{background:rgba(120,130,170,.2);padding:1px 5px;border-radius:6px}
+.cin{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--card);border-top:1px solid var(--line)}
+.cin textarea{flex:1;resize:none;max-height:120px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:10px 14px;font:inherit}
+.send{background:var(--blue);color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;align-self:flex-end}
+.sugg{display:flex;gap:8px;flex-wrap:wrap}
+.sugg button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:13.5px}
+@media(prefers-reduced-motion:no-preference){.tile,.row,.btn,.chip{transition:transform .12s}.tile:active,.row:active,.btn:active{transform:scale(.97)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="main"></main>
+  <nav id="nav"></nav>
+  <section id="chat" aria-label="AI Assistant">
+    <div class="chead"><button class="ic" data-act="closeChat" aria-label="Back">&#8592;</button><b>N AI Assistant</b><button class="ic" data-act="clearChat" aria-label="Clear chat">&#128465;</button></div>
+    <div id="msgs"></div>
+    <div class="cin"><textarea id="inp" rows="1" placeholder="Ask anything..."></textarea><button class="send" data-act="send" aria-label="Send">&#10148;</button></div>
+  </section>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const SUB=[
+ {id:'yt',n:'YouTube Manager',e:'▶️'},{id:'img',n:'AI Image Generator',e:'🎨'},
+ {id:'task',n:'Task Manager',e:'✅'},{id:'file',n:'File Manager',e:'📁'},
+ {id:'cap',n:'Caption Writer',e:'✍️'},{id:'key',n:'Keyword Research',e:'🔎'},
+ {id:'cal',n:'Calculator',e:'🧮'},{id:'note',n:'Notes',e:'📝'}];
+const MOD=[
+ {id:'social',n:'Social Media Manager',s:'Social Media\nManager',d:'Manage all your social accounts in one place',e:'📈',bg:'#ffe08a',cat:'Social Media'},
+ {id:'studio',n:'AI Creative Studio',s:'AI Creative\nStudio',d:'Generate images, videos & more with AI',e:'🖼️',bg:'#d9ccff',cat:'AI Tools'},
+ {id:'auto',n:'Automation Center',s:'Automation\nCenter',d:'Automate your repetitive tasks',e:'⚙️',bg:'#c8f0d2',cat:'Productivity'},
+ {id:'research',n:'Research & Earning Center',s:'Research &\nEarning Center',d:'Find trends, research & earn more',e:'📊',bg:'#cfe3ff',cat:'Productivity'},
+ {id:'docs',n:'File & Document Manager',s:'File & Document\nManager',d:'Manage your files with ease',e:'🗂️',bg:'#ffd9b0',cat:'Productivity'},
+ {id:'util',n:'Personal Utility Center',s:'Personal Utility\nCenter',d:'Useful tools for daily life',e:'🧰',bg:'#c8f0d2',cat:'Productivity'},
+ {id:'ai',n:'N AI Assistant',s:'N AI\nAssistant',d:'Your personal AI helper',e:'🤖',bg:'#dcd2ff',cat:'AI Tools'},
+ {id:'more',n:'More Tools',s:'More Tools',d:'Explore more powerful tools',e:'🎁',bg:'#ffc9d6',cat:'Productivity'}];
+const CATS=['All','Productivity','AI Tools','Social Media'];
+const SYS="You are N AI Assistant inside the N Multimedia Management app. Help a content creator with ideas, scripts, captions, titles, descriptions, planning and research. Always reply in the same language the user writes in (Bengali or English). Be clear, practical and concise.";
+const SUGG=['Give me 5 YouTube video ideas about fitness','এই ভিডিওর জন্য একটা আকর্ষণীয় টাইটেল লিখে দাও','Write a short Facebook caption for a folk song'];
+
+let S={screen:'home',cat:'All',q:'',edit:false,fav:store.get('fav',['yt','img','task','file']),pend:false,kIdx:0};
+let hist=store.get('chat',[]);
+let log=store.get('log',[]);
+const addLog=t=>{log.unshift({t,at:Date.now()});log=log.slice(0,40);store.set('log',log)};
+const fmt=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+
+function tile(t,mode){
+  const sel=S.fav.includes(t.id);
+  if(mode==='edit')return `<button class="tile ${sel?'sel':'off'}" data-act="fav" data-id="${t.id}"><i>${sel?'✓':'+'}</i><span class="e">${t.e}</span>${t.n}</button>`;
+  return `<button class="tile" data-act="sub" data-id="${t.id}"><span class="e">${t.e}</span>${t.n}</button>`;
+}
+function modTile(m){return `<button class="tile" data-act="mod" data-id="${m.id}"><span class="e">${m.e}</span>${esc(m.s).replace('\n','<br>')}</button>`}
+function modRow(m){return `<button class="row" data-act="mod" data-id="${m.id}"><span class="em" style="background:${m.bg}">${m.e}</span><div><b>${m.n}</b><span>${m.d}</span></div><span class="go">›</span></button>`}
+
+function home(){
+  const favs=S.edit?SUB:SUB.filter(t=>S.fav.includes(t.id));
+  return `<div class="top"><button class="ic" data-act="go" data-id="settings" aria-label="Menu">☰</button><h1>N Multimedia<small>Management</small></h1><span class="pro">👑 Pro</span></div>
+  <div class="welcome"><div><h2>Welcome Back!</h2><p>Your Personal Digital Workspace</p><b>Create • Manage • Automate • Grow</b></div><span class="big">💻</span></div>
+  <label class="search"><span>🔍</span><input id="q" type="search" placeholder="Search All Tools..." value="${esc(S.q)}" aria-label="Search tools"></label>
+  ${S.q?`<h3 class="sec">Results</h3>${results()}`:`
+  <div class="aibar"><span class="big">🤖</span><div><h3>AI Assistant</h3><p>Ask anything, get instant help!</p><span class="btn" data-act="openChat" role="button" tabindex="0">Talk Now →</span></div></div>
+  <h3 class="sec">My Favorite Tools <button data-act="edit">${S.edit?'Done':'Edit ✏️'}</button></h3>
+  <div class="grid">${favs.map(t=>tile(t,S.edit?'edit':'')).join('')}</div>
+  <h3 class="sec">Main Modules <button data-act="go" data-id="tools">See All →</button></h3>
+  <div class="grid">${MOD.map(modTile).join('')}</div>`}`;
+}
+function results(){
+  const q=S.q.toLowerCase();
+  const r=[...MOD.filter(m=>(m.n+m.d).toLowerCase().includes(q)).map(modRow)];
+  SUB.filter(t=>t.n.toLowerCase().includes(q)).forEach(t=>r.push(`<button class="row" data-act="sub" data-id="${t.id}"><span class="em" style="background:var(--bg)">${t.e}</span><div><b>${t.n}</b></div><span class="go">›</span></button>`));
+  return r.length?r.join(''):'<p class="empty">No tools match your search.</p>';
+}
+function tools(){
+  const list=MOD.filter(m=>S.cat==='All'||m.cat===S.cat);
+  return `<div class="top"><button class="ic" data-act="go" data-id="home" aria-label="Back">‹</button><h1>All Tools</h1></div>
+  <div class="hero"><b>N Multimedia Management</b>Advanced Tools for a Smarter You</div>
+  <div class="chips">${CATS.map(c=>`<button class="chip ${c===S.cat?'on':''}" data-act="cat" data-id="${c}">${c}</button>`).join('')}</div>
+  ${list.map(modRow).join('')}`;
+}
+function activity(){
+  return `<div class="top"><h1>Activity</h1></div>${log.length?log.map(l=>`<div class="card"><h4>${esc(l.t)}</h4><p>${new Date(l.at).toLocaleString()}</p></div>`).join(''):'<p class="empty">Nothing yet. Your recent actions will show up here.</p>'}`;
+}
+function settings(){
+  const keys=store.get('keys',[]);
+  return `<div class="top"><h1>Settings</h1></div>
+  <div class="card"><h4>Gemini API keys</h4><p>Free key from Google AI Studio. Keys stay in this browser only. If one hits its daily limit, the next key is used automatically.</p>
+   <input id="newkey" type="password" placeholder="Paste Gemini API key" autocomplete="off">
+   <button class="btn" data-act="addKey">Add key</button>
+   <p style="margin:10px 0 0"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--blue)">Get a free key ↗</a></p>
+   ${keys.map((k,i)=>`<div class="key"><span>Key ${i+1} · …${esc(k.slice(-4))}</span><button data-act="delKey" data-id="${i}">Remove</button></div>`).join('')}</div>
+  <div class="card"><h4>AI model</h4><input id="model" value="${esc(store.get('model','gemini-2.5-flash'))}" aria-label="Model name"><p>Change this if Google renames or retires the model.</p></div>
+  <div class="card"><h4>Theme</h4><select id="theme" aria-label="Theme">${['auto','light','dark'].map(t=>`<option ${store.get('theme','auto')===t?'selected':''}>${t}</option>`).join('')}</select></div>`;
+}
+function nav(){
+  const b=(id,e,l)=>`<button class="${S.screen===id?'on':''}" data-act="go" data-id="${id}"><span>${e}</span>${l}</button>`;
+  $('#nav').innerHTML=b('home','🏠','Home')+b('tools','▦','Tools')+`<button class="plus" data-act="openChat" aria-label="Ask AI">+</button>`+b('activity','📊','Activity')+b('settings','⚙️','Settings');
+}
+function render(){
+  const f={home,tools,activity,settings}[S.screen];
+  const m=$('#main');const st=m.scrollTop;m.innerHTML=f();m.scrollTop=st;nav();
+  const q=$('#q');if(q){q.oninput=e=>{S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)}}
+  const th=$('#theme');if(th)th.onchange=e=>{store.set('theme',e.target.value);applyTheme()};
+  const md=$('#model');if(md)md.onchange=e=>store.set('model',e.target.value.trim()||'gemini-2.5-flash');
+}
+function applyTheme(){const t=store.get('theme','auto');t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)}
+
+/* chat */
+function drawChat(){
+  const box=$('#msgs');
+  box.innerHTML=(hist.length?'':`<div class="m a">Hi! I'm your AI helper. Ask me for ideas, scripts, captions or plans, in Bengali or English.</div><div class="sugg">${SUGG.map(s=>`<button data-act="sugg" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`)
+   +hist.map(m=>`<div class="m ${m.r}">${fmt(m.t)}</div>`).join('')+(S.pend?'<div class="m a">…</div>':'');
+  box.scrollTop=box.scrollHeight;
+}
+async function gemini(){
+  const keys=store.get('keys',[]);if(!keys.length)throw new Error('NOKEY');
+  const model=store.get('model','gemini-2.5-flash');let last='';
+  for(let i=0;i<keys.length;i++){
+    const idx=(S.kIdx+i)%keys.length;
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':keys[idx]},body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:hist.slice(-20).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}))})});
+    if(r.ok){const j=await r.json();S.kIdx=idx;return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')||'(Empty reply, try rephrasing.)'}
+    const e=await r.json().catch(()=>({}));last=`${r.status}: ${e.error?.message||'request failed'}`;
+    if(![429,403,503].includes(r.status))break;
+  }
+  throw new Error(last);
+}
+async function send(text){
+  text=(text||$('#inp').value).trim();if(!text||S.pend)return;
+  $('#inp').value='';hist.push({r:'u',t:text});S.pend=true;drawChat();
+  try{const a=await gemini();hist.push({r:'a',t:a});addLog('Asked AI Assistant: '+text.slice(0,50))}
+  catch(e){hist.push({r:'a',t:e.message==='NOKEY'?'No Gemini key yet. Open Settings and add a free key, then try again.':'Could not get a reply. '+e.message})}
+  S.pend=false;store.set('chat',hist.slice(-60));drawChat();
+}
+
+/* actions */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const {act,id,t}=el.dataset;
+  if(act==='go'){S.screen=id;S.q='';render()}
+  else if(act==='cat'){S.cat=id;render()}
+  else if(act==='edit'){S.edit=!S.edit;render()}
+  else if(act==='fav'){S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):[...S.fav,id];store.set('fav',S.fav);render()}
+  else if(act==='mod'&&id==='ai'||act==='openChat'){$('#chat').classList.add('open');drawChat();setTimeout(()=>$('#inp').focus(),50)}
+  else if(act==='mod'||act==='sub'){const x=[...MOD,...SUB].find(v=>v.id===id);alert((x.n)+'\n\nComing in the next phase.')}
+  else if(act==='closeChat')$('#chat').classList.remove('open');
+  else if(act==='clearChat'){if(confirm('Clear this conversation?')){hist=[];store.set('chat',[]);drawChat()}}
+  else if(act==='send')send();
+  else if(act==='sugg')send(t);
+  else if(act==='addKey'){const v=$('#newkey').value.trim();if(v.length<20){alert('That does not look like a Gemini API key.');return}const k=store.get('keys',[]);if(!k.includes(v)){k.push(v);store.set('keys',k);addLog('Added a Gemini key')}render()}
+  else if(act==='delKey'){const k=store.get('keys',[]);k.splice(+id,1);store.set('keys',k);render()}
+});
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();send()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.getAttribute?.('role')==='button')e.target.click()});
+applyTheme();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

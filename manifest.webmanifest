@@ -1,0 +1,10 @@
+{
+  "name": "N Multimedia Management",
+  "short_name": "N Multimedia",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5fb",
+  "theme_color": "#1f5cff",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
