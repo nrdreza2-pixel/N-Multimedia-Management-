@@ -112,7 +112,7 @@ const SUB=[
  {id:'prompt',n:'Prompt Generator',e:'💡'},{id:'music',n:'Music Scripts',e:'🎵'},{id:'carou',n:'Insta Carousel',e:'🖼️'},
  {id:'shorts',n:'Shorts Generator',e:'🎬'},{id:'faceless',n:'Faceless Studio',e:'🎞️'},{id:'link',n:'Link to Posts',e:'🔗'},{id:'bili',n:'Bilibili Pack',e:'📺'},
  {id:'planner',n:'Content Planner',e:'🗓️'},{id:'quiz',n:'Quiz Maker',e:'❓'},{id:'news',n:'News Maker',e:'📰'},{id:'pin',n:'Pin Maker',e:'📌'},
- {id:'threads',n:'Threads Grow',e:'🧵'},{id:'voice',n:'Voice Maker',e:'🎙️'},{id:'shortsmk',n:'Shorts Maker',e:'✂️'},{id:'tiktok',n:'Bee TikTok',e:'🐝'},{id:'autopost',n:'Auto Post Writer',e:'⚡'},{id:'pindes',n:'Pin Designer',e:'🎨'}];
+ {id:'threads',n:'Threads Grow',e:'🧵'},{id:'voice',n:'Voice Maker',e:'🎙️'},{id:'shortsmk',n:'Shorts Maker',e:'✂️'},{id:'tiktok',n:'Bee TikTok',e:'🐝'},{id:'autopost',n:'Auto Post Writer',e:'⚡'},{id:'pindes',n:'Pin Designer',e:'🎨'},{id:'newpost',n:'New Post',e:'✍️'},{id:'accounts',n:'Accounts',e:'🔗'}];
 const MOD=[
  {id:'social',n:'Social Media Manager',s:'Social Media\nManager',d:'Manage all your social accounts in one place',e:'📈',bg:'#ffe08a',cat:'Social Media'},
  {id:'studio',n:'AI Creative Studio',s:'AI Creative\nStudio',d:'Generate images, videos & more with AI',e:'🖼️',bg:'#d9ccff',cat:'AI Tools'},
@@ -248,14 +248,14 @@ Object.assign(AIT,{
  pin:{n:'Pin Maker',ph:'Product or article topic',m:[['Pin text','Write 5 Pinterest pin titles, descriptions and 10 keywords for: '],['Affiliate','Write an affiliate-style pin description with a call to action for: ']]},
  threads:{n:'Threads Grow',ph:'Your niche',m:[['14-day plan','Make a 14-day Threads growth plan with 2-3 posts per day, with the post text included, for niche: '],['Post ideas','Write 10 engaging Threads posts for niche: ']]}
 });
-const MODT={social:['autopost','link','cap','carou','pindes','pin','threads','news'],studio:['shorts','faceless','shortsmk','tiktok','img','voice','prompt'],auto:['autopost','planner','task','bili'],research:['key','yt','quiz','music'],docs:['file','note'],util:['cal','task','note']};
+const MODT={social:['newpost','accounts','autopost','link','cap','carou','pindes','pin','threads','news'],studio:['shorts','faceless','shortsmk','tiktok','img','voice','prompt'],auto:['newpost','accounts','autopost','planner','task','bili'],research:['key','yt','quiz','music'],docs:['file','note'],util:['cal','task','note']};
 const VOICES=[['Charon','male, deep'],['Fenrir','male, strong'],['Puck','male, bright'],['Kore','female, clear'],['Aoede','female, soft'],['Leda','female, young']];
 let T={},tasks=store.get('tasks',[]),notes=store.get('notes',[]);
 const toolReady=id=>!!(AIT[id]||LOCAL[id]);
 function toast(m){const d=document.createElement('div');d.id='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
 function openTool(id){T={id,mode:0,lang:0,inp:'',out:'',busy:false,ni:null,draft:'',ex:''};$('#ttl').textContent=(AIT[id]||{n:LOCAL[id]}).n;paint();$('#tool').classList.add('open')}
 function keep(){const a=$('#tin');if(a)T.inp=a.value;const l=$('#tlang');if(l)T.lang=+l.value;const b=$('#nbody');if(b&&T.ni==null)T.draft=b.value;const v=$('#vin');if(v)T.vtxt=v.value;const q=$('#iin');if(q)T.ip=q.value;T.opts=T.opts||{};document.querySelectorAll('.topt,.tval').forEach(x=>{T.opts[x.dataset.k]=x.value})}
-function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView,img:imgView,voice:voiceView,file:fileView,music:musicView,shortsmk:shortsView,tiktok:shortsView,pindes:pinView})[T.id]()}
+function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView,img:imgView,voice:voiceView,file:fileView,music:musicView,shortsmk:shortsView,tiktok:shortsView,pindes:pinView,accounts:accView,newpost:npView})[T.id]()}
 function openMod(id){const m=MOD.find(x=>x.id===id);const ids=MODT[id]||SUB.map(x=>x.id);T={mod:id};$('#ttl').textContent=m.n;
   $('#tbody').innerHTML=`<p class="mu" style="margin:8px 2px 0">${m.d}</p>`+ids.map(i=>{const t=SUB.find(x=>x.id===i);return `<button class="row" data-x="open" data-id="${i}"><span class="em" style="background:var(--bg)">${t.e}</span><div><b>${t.n}</b></div><span class="go">›</span></button>`}).join('');$('#tool').classList.add('open')}
 function aiView(){const c=AIT[T.id];T.opts=T.opts||{};
@@ -264,7 +264,7 @@ function aiView(){const c=AIT[T.id];T.opts=T.opts||{};
   ${(c.o||[]).map(([k,v])=>`<label class="mu">${k}</label><select class="topt" data-k="${k}">${v.map(x=>`<option ${T.opts[k]===x?'selected':''}>${x}</option>`).join('')}</select>`).join('')}
   <label class="mu">Language</label><select id="tlang" aria-label="Language">${LANGS.map((l,i)=>`<option value="${i}" ${i===T.lang?'selected':''}>${l[0]}</option>`).join('')}</select>
   <button class="btn" data-x="run">${T.busy?'Working…':'Generate'}</button></div>
-  ${T.out?`<div class="card"><div class="out">${fmt(T.out)}</div><div class="sugg" style="margin-top:12px"><button data-x="copy">Copy</button><button data-x="tonote">Save to Notes</button></div></div>`:''}`}
+  ${T.out?`<div class="card"><div class="out">${fmt(T.out)}</div><div class="sugg" style="margin-top:12px"><button data-x="copy">Copy</button><button data-x="tonote">Save to Notes</button><button data-x="topost">Post this</button></div></div>`:''}`}
 function taskView(){return `<div class="card"><input id="tnew" placeholder="Add a task" aria-label="New task"><button class="btn" data-x="addTask">Add task</button></div>`+(tasks.length?tasks.map((t,i)=>`<div class="card tk"><button data-x="togTask" data-i="${i}" aria-label="Mark done">${t.d?'✅':'⬜'}</button><span class="${t.d?'dn':''}">${esc(t.t)}</span><button data-x="delTask" data-i="${i}" aria-label="Delete task">✕</button></div>`).join(''):'<p class="empty">No tasks yet. Add your first one above.</p>')}
 function noteView(){const n=T.ni;return `<div class="card"><textarea id="nbody" rows="6" placeholder="Write a note..." aria-label="Note">${esc(n!=null?notes[n].t:T.draft)}</textarea><button class="btn" data-x="saveNote">${n!=null?'Update note':'Save note'}</button>${n!=null?' <button class="chip" data-x="newNote">New note</button>':''}</div>`+(notes.length?notes.map((x,i)=>`<div class="card tk"><button data-x="editNote" data-i="${i}" style="text-align:left;flex:1;font-size:15px"><b>${esc(x.t.split('\n')[0].slice(0,50))}</b><br><span class="mu">${new Date(x.at).toLocaleDateString()}</span></button><button data-x="delNote" data-i="${i}" aria-label="Delete note">✕</button></div>`).join(''):'<p class="empty">No notes yet.</p>')}
 function calcView(){const k=['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','⌫','='];return `<div class="card"><div class="cdisp">${esc(T.ex||'0')}</div><div class="ck">${k.map(x=>`<button data-x="key" data-k="${x}">${x==='*'?'×':x==='/'?'÷':x}</button>`).join('')}</div></div>`}
@@ -294,7 +294,7 @@ async function speak(){keep();const t=(T.vtxt||'').trim();if(!t||T.busy)return;T
   T.busy=false;paint()}
 function imgView(){T.opts=T.opts||{};return `<div class="card"><textarea id="iin" rows="3" placeholder="Describe the picture (English works best)" aria-label="Picture description">${esc(T.ip||'')}</textarea><label class="mu">Size</label><select class="topt" data-k="isize">${['Vertical','Horizontal','Square'].map(x=>`<option ${T.opts.isize===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn" data-x="mkimg">Create image</button><p class="mu">Uses a free image service (pollinations.ai). It can be slow or busy at times.</p></div>${T.iurl?`<div class="card"><img src="${T.iurl}" alt="Generated image" style="width:100%;border-radius:14px"><p><a class="btn" href="${T.iurl}" target="_blank" rel="noopener">Open full image</a></p></div>`:''}`}
 function fileView(){return `<div class="card"><h4>Your data</h4><p>${tasks.length} tasks, ${notes.length} notes and ${hist.length} chat messages are saved in this browser. Gemini keys are never included in a backup.</p><button class="btn" data-x="export">Download backup</button></div><div class="card"><h4>Restore a backup</h4><p>Choose a backup file you downloaded before.</p><input type="file" id="rfile" accept="application/json"></div>`}
-$('#tool').addEventListener('change',e=>{if(e.target.id==='vfile'||e.target.id==='pfile'){fileIn(e.target);return}if(e.target.id!=='rfile'||!e.target.files[0])return;const f=new FileReader();f.onload=()=>{try{const o=JSON.parse(f.result);['fav','chat','log','tasks','notes','model','tts','theme'].forEach(k=>{if(k in o)store.set(k,o[k])});toast('Restored. Reloading…');setTimeout(()=>location.reload(),900)}catch{toast('That file could not be read')}};f.readAsText(e.target.files[0])});
+$('#tool').addEventListener('change',e=>{if(e.target.id==='nfile'){T.nfile=e.target.files[0];return}if(e.target.id==='vfile'||e.target.id==='pfile'){fileIn(e.target);return}if(e.target.id!=='rfile'||!e.target.files[0])return;const f=new FileReader();f.onload=()=>{try{const o=JSON.parse(f.result);['fav','chat','log','tasks','notes','model','tts','theme'].forEach(k=>{if(k in o)store.set(k,o[k])});toast('Restored. Reloading…');setTimeout(()=>location.reload(),900)}catch{toast('That file could not be read')}};f.readAsText(e.target.files[0])});
 $('#tool').addEventListener('click',e=>{
   const c=e.target.closest('[data-act="closeTool"]');if(c){$('#tool').classList.remove('open');return}
   const el=e.target.closest('[data-x]');if(!el)return;const a=el.dataset.x,i=+el.dataset.i;
@@ -310,6 +310,12 @@ $('#tool').addEventListener('click',e=>{
   else if(a==='newNote'){T.ni=null;T.draft='';paint()}
   else if(a==='delNote'){notes.splice(i,1);if(T.ni===i)T.ni=null;store.set('notes',notes);paint()}
   else if(a==='open')openTool(el.dataset.id);
+  else if(a==='topost'){const t=T.out;openTool('newpost');T.inp=t;paint()}
+  else if(a==='opena')openTool('accounts');
+  else if(a==='accsave')accSave(el.dataset.p);
+  else if(a==='accdel'){const c=store.get('acc',{});delete c[el.dataset.p];store.set('acc',c);T.msg='Removed.';paint()}
+  else if(a==='sendnp')sendNP();
+  else if(a==='aiw')aiWrite();
   else if(a==='genre'){keep();T.opts.genre=el.dataset.g;delete T.opts.mstyle;paint()}
   else if(a==='mkmusic')mkMusic();
   else if(a==='cp')navigator.clipboard.writeText(T.mus[el.dataset.k]).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));
@@ -330,7 +336,7 @@ $('#tool').addEventListener('click',e=>{
 AIT.key.o=[['Difficulty',['Any','Easy','Medium','Hard']],['Monthly searches',['Any','Low','Medium','High']]];AIT.key.g=1;
 AIT.key.m[0][1]='Use Google Search to find what people really type into Google about this topic. List 30 keywords. For each give estimated monthly searches (low/medium/high) and ranking difficulty (easy/medium/hard) with a one-line reason, and honour the Difficulty and Monthly searches filters (Any means no filter). Topic: ';
 AIT.autopost={n:'Auto Post Writer',ph:'What should the posts be about? (any language)',m:[['Posts','Write a day of ready-to-post social media posts about the subject below. Output a numbered list and start each item with its posting time (add a small random offset of a few minutes to each time). Follow the settings. Subject: '],['Trending','Write posts about what people are searching for today on the topic below. Output a numbered list and start each item with its posting time. Topic: ']],o:[['Post length',['30-60 words','60-110 words','120-180 words']],['Posts a day',['1','2','3','4','5','6','8']],['Wait between posts',['2 hours','3 hours','4 hours','6 hours']],['Post from',['06:00','08:00','10:00']],['Until',['20:00','22:00','23:00']],['Hashtags',['2-3 hashtags','No hashtags']],['Format',['Single post','Carousel: 5 short points']],['Series',['Off, every post is new','One story told in parts']]]};
-delete AIT.music;Object.assign(LOCAL,{music:'Music Scripts',shortsmk:'Shorts Maker',tiktok:'Bee TikTok',pindes:'Pin Designer'});
+delete AIT.music;Object.assign(LOCAL,{music:'Music Scripts',shortsmk:'Shorts Maker',tiktok:'Bee TikTok',pindes:'Pin Designer',accounts:'Accounts',newpost:'New Post'});
 const GEN={Phonk:['Drift Phonk','Cowbell Phonk','Memphis Phonk','Dark Phonk','Aggressive Phonk','Slowed Phonk'],'Brazilian Funk':['Funk Carioca','Funk Mandelão','Funk Automotivo','Funk Melody','Funk Rave','Funk Bruxaria'],BGM:['Lofi Chill / Study','Calm piano','Cinematic ambient','Upbeat acoustic','Dark ambient','Corporate light']};
 const MF=[['hook','Your hook, first 3 seconds'],['title','Song title'],['style','Style'],['negative','Negative styles'],['lyrics','Lyrics'],['adv','Advanced settings'],['p916','Image prompt, vertical 9:16'],['p169','Image prompt, horizontal 16:9'],['anim','Animate it (optional)']];
 const MSTEPS=['Open acemusic.ai and sign up for free.','Go to Create and choose "ACE-Step v1.5 XL" (Free).','Open the Custom tab.','Paste the Lyrics (leave empty for an instrumental).','Paste the Style.','Open Advanced: set Duration, Tempo and Key, paste the Negative styles, keep Thinking ON.','Add the Song title and press Generate. You get 2 versions.','Download the version you like as MP3.','Open Google Flow, pick Image mode and paste the image prompt.','Join the image and the music into a video and post it.'];
@@ -395,6 +401,43 @@ function drawPin(){keep();const cv=$('#pc');if(!cv)return;const o=T.opts||{},x=c
   else if(st==='Sticker'){fit(0,0,W,H,true);x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(110,1010,780,300,40):x.rect(110,1010,780,300);x.fill();x.fillStyle=col;x.fillRect(440,1040,120,12);tx(t,W/2,1140,64,'#1b1b1b',700);tx(ln,W/2,1270,32,'#555',700)}
   else{x.fillStyle=col;x.fillRect(0,0,W,H);fit(50,50,900,1180,true);tx(t,W/2,1330,64,dk);tx(ln,W/2,1440,32,dk)}
   if(nm&&st!=='Slant'){x.textAlign='center';x.fillStyle=st==='Photo'||st==='Sticker'?'#555':(st==='Overlay'?'#fff':dk);x.font='700 30px sans-serif';x.fillText(nm,W/2,H-24)}}
+/* accounts + posting (runs in the browser, no server) */
+const TGAPI=t=>`https://api.telegram.org/bot${t}/`,GRAPH='https://graph.facebook.com/';
+function accView(){const a=store.get('acc',{}),f=(id,l,t,ph,v)=>`<label class="mu">${l}</label><input class="tval" data-k="${id}" type="${t}" placeholder="${ph}" value="${esc(v||'')}" autocomplete="off">`,btn=p=>`<button class="btn" data-x="accsave" data-p="${p}">Save and test</button>${a[p]?` <button class="chip" data-x="accdel" data-p="${p}">Remove</button>`:''}`;
+  return `<p class="mu" style="margin:8px 2px">Tokens stay only in this browser and are never included in a backup. Never share them.</p>
+  <div class="card"><h4>✈️ Telegram ${a.tg?'· connected':''}</h4><p>Make a bot with @BotFather, add it as an admin of your channel, then paste the bot token and the channel name (like @mychannel).</p>${f('tg_t','Bot token','password','123456:ABC...',a.tg&&a.tg.t)}${f('tg_c','Channel or chat','text','@mychannel',a.tg&&a.tg.c)}${btn('tg')}</div>
+  <div class="card"><h4>🦋 Bluesky ${a.bs?'· connected':''}</h4><p>In Bluesky open Settings, Privacy and security, App passwords, and make one. No developer app is needed.</p>${f('bs_h','Handle','text','name.bsky.social',a.bs&&a.bs.h)}${f('bs_p','App password','password','xxxx-xxxx-xxxx-xxxx',a.bs&&a.bs.p)}${btn('bs')}</div>
+  <div class="card"><h4>📘 Facebook Page ${a.fb?'· connected':''}</h4><p>Make an app at developers.facebook.com, get a Page access token (Graph API Explorer works) for the Page you manage, and paste it with the Page ID. Posts and scheduling work for Pages you admin.</p>${f('fb_i','Page ID','text','1234567890',a.fb&&a.fb.id)}${f('fb_t','Page access token','password','EAAB...',a.fb&&a.fb.t)}${btn('fb')}</div>
+  ${T.msg?`<div class="card out">${esc(T.msg)}</div>`:''}<p class="mu">Instagram, Threads, X, Pinterest, TikTok, YouTube and Dailymotion need a server and platform approval, so they are not here yet.</p>`}
+async function accSave(p){keep();const o=T.opts||{};T.msg='Testing…';paint();
+  try{let rec;if(p==='tg'){rec={t:(o.tg_t||'').trim(),c:(o.tg_c||'').trim()};const j=await(await fetch(TGAPI(rec.t)+'getMe')).json();if(!j.ok)throw new Error(j.description||'bad token');T.msg='Connected to bot @'+j.result.username+'.'}
+    else if(p==='bs'){rec={h:(o.bs_h||'').trim().replace(/^@/,''),p:(o.bs_p||'').trim()};const j=await bsLogin(rec);T.msg='Connected as '+j.handle+'.'}
+    else{rec={id:(o.fb_i||'').trim(),t:(o.fb_t||'').trim()};const j=await(await fetch(GRAPH+rec.id+'?fields=name&access_token='+encodeURIComponent(rec.t))).json();if(j.error)throw new Error(j.error.message);T.msg='Connected to Page: '+j.name+'.'}
+    const c=store.get('acc',{});c[p]=rec;store.set('acc',c);addLog('Connected '+p)}
+  catch(e){T.msg='Could not connect. '+e.message}
+  paint()}
+async function postTG(a,text,file){const u=TGAPI(a.t);let r;if(file){const fd=new FormData();fd.append('chat_id',a.c);fd.append('caption',text);fd.append('photo',file);r=await fetch(u+'sendPhoto',{method:'POST',body:fd})}else r=await fetch(u+'sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:a.c,text})});const j=await r.json();if(!j.ok)throw new Error(j.description)}
+async function bsLogin(a){const r=await fetch('https://bsky.social/xrpc/com.atproto.server.createSession',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:a.h,password:a.p})});const j=await r.json();if(!r.ok)throw new Error(j.message||'login failed');return j}
+async function postBS(a,text,file){const s=await bsLogin(a),au='Bearer '+s.accessJwt,rec={$type:'app.bsky.feed.post',text:text.slice(0,300),createdAt:new Date().toISOString()};
+  if(file){const u=await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob',{method:'POST',headers:{'Content-Type':file.type,Authorization:au},body:file}),uj=await u.json();if(!u.ok)throw new Error(uj.message||'upload failed');rec.embed={$type:'app.bsky.embed.images',images:[{alt:'',image:uj.blob}]}}
+  const r=await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord',{method:'POST',headers:{'Content-Type':'application/json',Authorization:au},body:JSON.stringify({repo:s.did,collection:'app.bsky.feed.post',record:rec})}),j=await r.json();if(!r.ok)throw new Error(j.message||'post failed')}
+async function postFB(a,text,file,link,when){const fd=new FormData();fd.append('access_token',a.t);if(when){fd.append('published','false');fd.append('scheduled_publish_time',String(when))}
+  let ep='feed';if(file){ep='photos';fd.append('source',file);fd.append('caption',link?text+'\n'+link:text)}else{fd.append('message',text);if(link)fd.append('link',link)}
+  const j=await(await fetch(GRAPH+a.id+'/'+ep,{method:'POST',body:fd})).json();if(j.error)throw new Error(j.error.message)}
+function npView(){const a=store.get('acc',{}),o=T.opts=T.opts||{},log=store.get('plog',[]),N=[['tg','✈️ Telegram'],['bs','🦋 Bluesky'],['fb','📘 Facebook Page']];
+  return `<div class="card"><textarea id="tin" rows="5" placeholder="Write your post..." aria-label="Post text">${esc(T.inp||'')}</textarea><label class="mu">Picture (optional)</label><input type="file" id="nfile" accept="image/*"><label class="mu">Link (Facebook only)</label><input class="tval" data-k="nlink" placeholder="https://" value="${esc(o.nlink||'')}"><button class="chip" data-x="aiw">✨ Write with AI</button></div>
+  <div class="card"><h4>Post to</h4>${N.map(([k,l])=>a[k]?`<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" class="tck" data-k="${k}" checked style="width:auto;margin:0"> ${l}</label>`:`<p class="mu">${l}: not connected</p>`).join('')}<button class="chip" data-x="opena">Connect accounts</button></div>
+  <div class="card"><h4>When</h4><label class="mu">Schedule (optional, Facebook Pages only, 10 minutes to 75 days ahead)</label><input class="tval" data-k="at" type="datetime-local" value="${esc(o.at||'')}"><p class="mu">Leave empty to post now. Telegram and Bluesky cannot wait without a server, so they are skipped when you schedule.</p><button class="btn" data-x="sendnp">${T.busy?'Sending…':'Post'}</button></div>
+  ${T.res?`<div class="card out">${esc(T.res)}</div>`:''}<div class="card"><h4>Latest posts</h4>${log.length?log.map(l=>`<p class="mu">${l.ok?'✅':'❌'} ${esc(l.t)} · ${new Date(l.at).toLocaleString()}</p>`).join(''):'<p class="mu">Nothing yet.</p>'}</div>`}
+async function aiWrite(){keep();try{T.inp=await gemini([{role:'user',parts:[{text:'Write one ready-to-post social media post, in the same language as this idea, with 2 hashtags and no preamble. Idea: '+((T.inp||'').trim()||'a useful everyday tip')}]}])}catch(e){toast(e.message==='NOKEY'?'Add a Gemini key in Settings':'Could not write')}paint()}
+async function sendNP(){keep();if(T.busy)return;const text=(T.inp||'').trim();if(!text&&!T.nfile){toast('Write something first');return}
+  const a=store.get('acc',{}),sel=[...document.querySelectorAll('.tck')].filter(x=>x.checked).map(x=>x.dataset.k),at=T.opts.at?Math.floor(new Date(T.opts.at).getTime()/1000):0,link=(T.opts.nlink||'').trim();if(!sel.length){toast('Pick an account');return}
+  T.busy=true;T.res='';paint();const out=[],log=store.get('plog',[]);
+  for(const k of sel){const nm={tg:'Telegram',bs:'Bluesky',fb:'Facebook'}[k];try{
+    if(k==='fb')await postFB(a.fb,text,T.nfile,link,at);else if(at){out.push('⏭ '+nm+': skipped, it needs a server to wait');continue}else if(k==='tg')await postTG(a.tg,text,T.nfile);else await postBS(a.bs,text,T.nfile);
+    out.push('✅ '+nm+(at&&k==='fb'?' scheduled':' posted'));log.unshift({ok:1,t:nm+': '+text.slice(0,40),at:Date.now()})}
+  catch(e){out.push('❌ '+nm+': '+e.message);log.unshift({ok:0,t:nm+': '+text.slice(0,40),at:Date.now()})}}
+  store.set('plog',log.slice(0,30));T.res=out.join('\n');T.busy=false;addLog('Post sent');paint()}
 /* actions */
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
