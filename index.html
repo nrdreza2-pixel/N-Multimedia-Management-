@@ -109,7 +109,10 @@ const SUB=[
  {id:'task',n:'Task Manager',e:'✅'},{id:'file',n:'File Manager',e:'📁'},
  {id:'cap',n:'Caption Writer',e:'✍️'},{id:'key',n:'Keyword Research',e:'🔎'},
  {id:'cal',n:'Calculator',e:'🧮'},{id:'note',n:'Notes',e:'📝'},
- {id:'prompt',n:'Prompt Generator',e:'💡'},{id:'music',n:'Music Scripts',e:'🎵'},{id:'carou',n:'Insta Carousel',e:'🖼️'}];
+ {id:'prompt',n:'Prompt Generator',e:'💡'},{id:'music',n:'Music Scripts',e:'🎵'},{id:'carou',n:'Insta Carousel',e:'🖼️'},
+ {id:'shorts',n:'Shorts Generator',e:'🎬'},{id:'faceless',n:'Faceless Studio',e:'🎞️'},{id:'link',n:'Link to Posts',e:'🔗'},{id:'bili',n:'Bilibili Pack',e:'📺'},
+ {id:'planner',n:'Content Planner',e:'🗓️'},{id:'quiz',n:'Quiz Maker',e:'❓'},{id:'news',n:'News Maker',e:'📰'},{id:'pin',n:'Pin Maker',e:'📌'},
+ {id:'threads',n:'Threads Grow',e:'🧵'},{id:'voice',n:'Voice Maker',e:'🎙️'},{id:'shortsmk',n:'Shorts Maker',e:'✂️'},{id:'tiktok',n:'Bee TikTok',e:'🐝'},{id:'autopost',n:'Auto Post Writer',e:'⚡'},{id:'pindes',n:'Pin Designer',e:'🎨'}];
 const MOD=[
  {id:'social',n:'Social Media Manager',s:'Social Media\nManager',d:'Manage all your social accounts in one place',e:'📈',bg:'#ffe08a',cat:'Social Media'},
  {id:'studio',n:'AI Creative Studio',s:'AI Creative\nStudio',d:'Generate images, videos & more with AI',e:'🖼️',bg:'#d9ccff',cat:'AI Tools'},
@@ -175,6 +178,7 @@ function settings(){
    <p style="margin:10px 0 0"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--blue)">Get a free key ↗</a></p>
    ${keys.map((k,i)=>`<div class="key"><span>Key ${i+1} · …${esc(k.slice(-4))}</span><button data-act="delKey" data-id="${i}">Remove</button></div>`).join('')}</div>
   <div class="card"><h4>AI model</h4><input id="model" value="${esc(store.get('model','gemini-3.5-flash-lite'))}" aria-label="Model name"><p>Change this if Google renames or retires the model.</p></div>
+  <div class="card"><h4>Voice model</h4><input id="tts" value="${esc(store.get('tts','gemini-3.8-flash-lite-tts'))}" aria-label="Voice model name"><p>Used by Voice Maker. Change it if Google renames the voice model.</p></div>
   <div class="card"><h4>Theme</h4><select id="theme" aria-label="Theme">${['auto','light','dark'].map(t=>`<option ${store.get('theme','auto')===t?'selected':''}>${t}</option>`).join('')}</select></div>`;
 }
 function nav(){
@@ -186,7 +190,8 @@ function render(){
   const m=$('#main');const st=m.scrollTop;m.innerHTML=f();m.scrollTop=st;nav();
   const q=$('#q');if(q){q.oninput=e=>{S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)}}
   const th=$('#theme');if(th)th.onchange=e=>{store.set('theme',e.target.value);applyTheme()};
-  const md=$('#model');if(md)md.onchange=e=>store.set('model',e.target.value.trim()||'gemini-3.5-flash-lite');
+  const md=$('#model');const tt=$('#tts');if(tt)tt.onchange=e=>store.set('tts',e.target.value.trim()||'gemini-3.8-flash-lite-tts');
+  if(md)md.onchange=e=>store.set('model',e.target.value.trim()||'gemini-3.5-flash-lite');
 }
 function applyTheme(){const t=store.get('theme','auto');t==='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',t)}
 
@@ -197,13 +202,13 @@ function drawChat(){
    +hist.map(m=>`<div class="m ${m.r}">${fmt(m.t)}</div>`).join('')+(S.pend?'<div class="m a">…</div>':'');
   box.scrollTop=box.scrollHeight;
 }
-async function gemini(contents,sys){
+async function gemini(contents,sys,extra){
   contents=contents||hist.slice(-20).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}));sys=sys||SYS;
   const keys=store.get('keys',[]);if(!keys.length)throw new Error('NOKEY');
   const model=store.get('model','gemini-3.5-flash-lite');let last='';
   for(let i=0;i<keys.length;i++){
     const idx=(S.kIdx+i)%keys.length;
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':keys[idx]},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents})});
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':keys[idx]},body:JSON.stringify(Object.assign({systemInstruction:{parts:[{text:sys}]},contents},extra||{}))});
     if(r.ok){const j=await r.json();S.kIdx=idx;return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')||'(Empty reply, try rephrasing.)'}
     const e=await r.json().catch(()=>({}));last=`${r.status}: ${e.error?.message||'request failed'}`;
     if(![429,403,503].includes(r.status))break;
@@ -229,25 +234,67 @@ const AIT={
 };
 const LOCAL={task:'Task Manager',note:'Notes',cal:'Calculator'};
 const LANGS=[['Same language as my input',''],['বাংলা','Reply in Bengali. '],['English','Reply in English. ']];
+Object.assign(LOCAL,{img:'AI Image Generator',voice:'Voice Maker',file:'File Manager'});
+LANGS.push(['हिन्दी','Reply in Hindi. '],['اردو','Reply in Urdu. ']);
+const LEN=['20 seconds','30 seconds','1 minute'];
+Object.assign(AIT,{
+ shorts:{n:'Shorts Generator',ph:'Your own topic (optional, AI picks a strong one if empty)',opt:1,m:[['Scripts','Write ready-to-film vertical short video scripts. For EACH short give: Title, Hook (first line), Voiceover narration that fits the length, then 6 scenes each with an on-screen line, a real-photo search keyword and a detailed image prompt, then 8 hashtags. Topic: ']],o:[['Category',['Best photos mix','Strange history','Ancient worlds','Mughal and South Asia','Islamic golden age','Lost cities','Great disasters','Famous heists','Science','Space','Wild animals','Money and business','Human body and health']],['Length',LEN],['How many',['1','2','3','4','5']]]},
+ faceless:{n:'Faceless Studio',ph:'Idea or topic (optional)',opt:1,m:[['Script','Write a premium faceless video script with a hook, voiceover and per-scene on-screen text. Topic: '],['Scene prompts','Write a numbered list of picture prompts, one per scene, for Google Flow, matching a faceless video about: '],['Ideas','Give 8 faceless video ideas with a one-line hook each, about: ']],o:[['Length',LEN],['Size',['Vertical','Horizontal','Square']],['Music mood',['Dramatic','Calm','Upbeat','No music']]]},
+ link:{n:'Link to Posts',ph:'Paste an article link (https://...)',url:1,m:[['Facebook post','Write a Facebook post in your own words (do not copy) based on this article: '],['Short video','Write a 30-second short video script in your own words based on this article: '],['Thread','Write a 5-post thread in your own words based on this article: '],['Pin','Write a Pinterest title, description and 10 keywords based on this article: ']]},
+ bili:{n:'Bilibili Pack',ph:'Video topic or summary',m:[['China (Chinese)','Write a Bilibili pack in Simplified Chinese: a catchy title, a description and 10 tags. Video: '],['International','Write a Bilibili International pack in English: a title, a description and 10 tags. Video: ']]},
+ planner:{n:'Content Planner',ph:'Your niche or channel',m:[['7 days','Make a 7-day posting plan: for each day give the platform, post idea, hook and best time. Niche: '],['30 days','Make a 30-day content calendar as a compact list: day, idea, format. Niche: ']]},
+ quiz:{n:'Quiz Maker',ph:'Quiz topic',m:[['5 questions','Write a 5-question multiple choice quiz with 4 options each and the correct answer marked, on: '],['10 questions','Write a 10-question multiple choice quiz with 4 options each and the correct answer marked, on: ']]},
+ news:{n:'News Maker',ph:'Headline or topic',m:[['Post','Write a short news-style social post with a headline, 3 lines and hashtags about: '],['Blog article','Write a 400-word blog article with headings about: ']]},
+ pin:{n:'Pin Maker',ph:'Product or article topic',m:[['Pin text','Write 5 Pinterest pin titles, descriptions and 10 keywords for: '],['Affiliate','Write an affiliate-style pin description with a call to action for: ']]},
+ threads:{n:'Threads Grow',ph:'Your niche',m:[['14-day plan','Make a 14-day Threads growth plan with 2-3 posts per day, with the post text included, for niche: '],['Post ideas','Write 10 engaging Threads posts for niche: ']]}
+});
+const MODT={social:['autopost','link','cap','carou','pindes','pin','threads','news'],studio:['shorts','faceless','shortsmk','tiktok','img','voice','prompt'],auto:['autopost','planner','task','bili'],research:['key','yt','quiz','music'],docs:['file','note'],util:['cal','task','note']};
+const VOICES=[['Charon','male, deep'],['Fenrir','male, strong'],['Puck','male, bright'],['Kore','female, clear'],['Aoede','female, soft'],['Leda','female, young']];
 let T={},tasks=store.get('tasks',[]),notes=store.get('notes',[]);
 const toolReady=id=>!!(AIT[id]||LOCAL[id]);
 function toast(m){const d=document.createElement('div');d.id='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
 function openTool(id){T={id,mode:0,lang:0,inp:'',out:'',busy:false,ni:null,draft:'',ex:''};$('#ttl').textContent=(AIT[id]||{n:LOCAL[id]}).n;paint();$('#tool').classList.add('open')}
-function keep(){const a=$('#tin');if(a)T.inp=a.value;const l=$('#tlang');if(l)T.lang=+l.value;const b=$('#nbody');if(b&&T.ni==null)T.draft=b.value}
-function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView})[T.id]()}
-function aiView(){const c=AIT[T.id];
+function keep(){const a=$('#tin');if(a)T.inp=a.value;const l=$('#tlang');if(l)T.lang=+l.value;const b=$('#nbody');if(b&&T.ni==null)T.draft=b.value;const v=$('#vin');if(v)T.vtxt=v.value;const q=$('#iin');if(q)T.ip=q.value;T.opts=T.opts||{};document.querySelectorAll('.topt,.tval').forEach(x=>{T.opts[x.dataset.k]=x.value})}
+function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView,img:imgView,voice:voiceView,file:fileView,music:musicView,shortsmk:shortsView,tiktok:shortsView,pindes:pinView})[T.id]()}
+function openMod(id){const m=MOD.find(x=>x.id===id);const ids=MODT[id]||SUB.map(x=>x.id);T={mod:id};$('#ttl').textContent=m.n;
+  $('#tbody').innerHTML=`<p class="mu" style="margin:8px 2px 0">${m.d}</p>`+ids.map(i=>{const t=SUB.find(x=>x.id===i);return `<button class="row" data-x="open" data-id="${i}"><span class="em" style="background:var(--bg)">${t.e}</span><div><b>${t.n}</b></div><span class="go">›</span></button>`}).join('');$('#tool').classList.add('open')}
+function aiView(){const c=AIT[T.id];T.opts=T.opts||{};
   return `<div class="seg">${c.m.map((x,i)=>`<button class="${i===T.mode?'on':''}" data-x="mode" data-i="${i}">${x[0]}</button>`).join('')}</div>
   <div class="card"><textarea id="tin" rows="3" placeholder="${c.ph}" aria-label="${c.ph}">${esc(T.inp)}</textarea>
-  <select id="tlang" aria-label="Language">${LANGS.map((l,i)=>`<option value="${i}" ${i===T.lang?'selected':''}>${l[0]}</option>`).join('')}</select>
+  ${(c.o||[]).map(([k,v])=>`<label class="mu">${k}</label><select class="topt" data-k="${k}">${v.map(x=>`<option ${T.opts[k]===x?'selected':''}>${x}</option>`).join('')}</select>`).join('')}
+  <label class="mu">Language</label><select id="tlang" aria-label="Language">${LANGS.map((l,i)=>`<option value="${i}" ${i===T.lang?'selected':''}>${l[0]}</option>`).join('')}</select>
   <button class="btn" data-x="run">${T.busy?'Working…':'Generate'}</button></div>
   ${T.out?`<div class="card"><div class="out">${fmt(T.out)}</div><div class="sugg" style="margin-top:12px"><button data-x="copy">Copy</button><button data-x="tonote">Save to Notes</button></div></div>`:''}`}
 function taskView(){return `<div class="card"><input id="tnew" placeholder="Add a task" aria-label="New task"><button class="btn" data-x="addTask">Add task</button></div>`+(tasks.length?tasks.map((t,i)=>`<div class="card tk"><button data-x="togTask" data-i="${i}" aria-label="Mark done">${t.d?'✅':'⬜'}</button><span class="${t.d?'dn':''}">${esc(t.t)}</span><button data-x="delTask" data-i="${i}" aria-label="Delete task">✕</button></div>`).join(''):'<p class="empty">No tasks yet. Add your first one above.</p>')}
 function noteView(){const n=T.ni;return `<div class="card"><textarea id="nbody" rows="6" placeholder="Write a note..." aria-label="Note">${esc(n!=null?notes[n].t:T.draft)}</textarea><button class="btn" data-x="saveNote">${n!=null?'Update note':'Save note'}</button>${n!=null?' <button class="chip" data-x="newNote">New note</button>':''}</div>`+(notes.length?notes.map((x,i)=>`<div class="card tk"><button data-x="editNote" data-i="${i}" style="text-align:left;flex:1;font-size:15px"><b>${esc(x.t.split('\n')[0].slice(0,50))}</b><br><span class="mu">${new Date(x.at).toLocaleDateString()}</span></button><button data-x="delNote" data-i="${i}" aria-label="Delete note">✕</button></div>`).join(''):'<p class="empty">No notes yet.</p>')}
 function calcView(){const k=['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','⌫','='];return `<div class="card"><div class="cdisp">${esc(T.ex||'0')}</div><div class="ck">${k.map(x=>`<button data-x="key" data-k="${x}">${x==='*'?'×':x==='/'?'÷':x}</button>`).join('')}</div></div>`}
-async function runAI(){keep();const c=AIT[T.id];if(!T.inp.trim()||T.busy)return;T.busy=true;T.out='';paint();
-  try{T.out=await gemini([{role:'user',parts:[{text:LANGS[T.lang][1]+c.m[T.mode][1]+T.inp.trim()}]}],'You are a helpful assistant for a Bengali and English content creator. Give ready-to-use output with no preamble.');addLog(c.n+': '+T.inp.trim().slice(0,40))}
+async function runAI(){keep();const c=AIT[T.id];let q=T.inp.trim();if((!q&&!c.opt)||T.busy)return;T.busy=true;T.out='';paint();
+  try{
+    if(c.url){if(!/^https?:\/\//i.test(q))throw new Error('Paste a full link that starts with https://');const r=await fetch('https://r.jina.ai/'+q);if(!r.ok)throw new Error('Could not read that page ('+r.status+').');q='\n\n'+(await r.text()).slice(0,9000)}
+    if(!q)q='pick a strong topic yourself';
+    const ex=(c.o||[]).map(([k])=>k+': '+T.opts[k]).join('. ');
+    const msg=[{role:'user',parts:[{text:LANGS[T.lang][1]+c.m[T.mode][1]+q+(ex?'\nSettings: '+ex:'')}]}],SY='You are a helpful assistant for a Bengali and English content creator. Give ready-to-use output with no preamble.';
+    try{T.out=await gemini(msg,SY,c.g?{tools:[{google_search:{}}]}:null)}catch(e){if(!c.g||e.message==='NOKEY')throw e;T.out=await gemini(msg,SY)}addLog(c.n+': '+q.trim().slice(0,40))}
   catch(e){T.out=e.message==='NOKEY'?'No Gemini key yet. Open Settings and add a free key, then try again.':'Could not get a reply. '+e.message}
   T.busy=false;paint()}
+function voiceView(){T.opts=T.opts||{};return `<div class="card"><textarea id="vin" rows="5" placeholder="Text to speak (Bengali, English, Urdu...)" aria-label="Text to speak">${esc(T.vtxt||'')}</textarea><label class="mu">Voice</label><select class="topt" data-k="voice">${VOICES.map(([v,d])=>`<option value="${v}" ${T.opts.voice===v?'selected':''}>${v} · ${d}</option>`).join('')}</select><button class="btn" data-x="speak">${T.busy?'Working…':'Make voice'}</button><p class="mu">Voice model: ${esc(store.get('tts','gemini-3.8-flash-lite-tts'))} (change in Settings)</p></div>${T.audio?`<div class="card"><audio controls src="${T.audio}" style="width:100%"></audio><p><a class="btn" download="voice.wav" href="${T.audio}">Download</a></p></div>`:''}${T.err?`<div class="card out">${esc(T.err)}</div>`:''}`}
+function wav(b64,rate){const bin=atob(b64),n=bin.length,d=new DataView(new ArrayBuffer(44+n));const w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n,true);
+  for(let i=0;i<n;i++)d.setUint8(44+i,bin.charCodeAt(i));return URL.createObjectURL(new Blob([d.buffer],{type:'audio/wav'}))}
+async function speak(){keep();const t=(T.vtxt||'').trim();if(!t||T.busy)return;T.busy=true;T.err='';paint();
+  try{const keys=store.get('keys',[]);if(!keys.length)throw new Error('No Gemini key yet. Open Settings and add a free key.');
+    const model=store.get('tts','gemini-3.8-flash-lite-tts'),vn=T.opts.voice||'Charon';let last='';
+    for(const vc of [{prebuiltVoiceConfig:{voiceName:vn}},{voice:vn}]){
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':keys[S.kIdx%keys.length]},body:JSON.stringify({contents:[{parts:[{text:t}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:vc}}})});
+      if(r.ok){const j=await r.json();const p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData);if(!p)throw new Error('No audio came back.');
+        const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');T.audio=wav(p.inlineData.data,m?+m[1]:24000);addLog('Made a voice: '+t.slice(0,40));last='';break}
+      const e=await r.json().catch(()=>({}));last=r.status+': '+(e.error?.message||'request failed');if(r.status!==400)break}
+    if(last)throw new Error(last)}
+  catch(e){T.err='Could not make the voice. '+e.message}
+  T.busy=false;paint()}
+function imgView(){T.opts=T.opts||{};return `<div class="card"><textarea id="iin" rows="3" placeholder="Describe the picture (English works best)" aria-label="Picture description">${esc(T.ip||'')}</textarea><label class="mu">Size</label><select class="topt" data-k="isize">${['Vertical','Horizontal','Square'].map(x=>`<option ${T.opts.isize===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn" data-x="mkimg">Create image</button><p class="mu">Uses a free image service (pollinations.ai). It can be slow or busy at times.</p></div>${T.iurl?`<div class="card"><img src="${T.iurl}" alt="Generated image" style="width:100%;border-radius:14px"><p><a class="btn" href="${T.iurl}" target="_blank" rel="noopener">Open full image</a></p></div>`:''}`}
+function fileView(){return `<div class="card"><h4>Your data</h4><p>${tasks.length} tasks, ${notes.length} notes and ${hist.length} chat messages are saved in this browser. Gemini keys are never included in a backup.</p><button class="btn" data-x="export">Download backup</button></div><div class="card"><h4>Restore a backup</h4><p>Choose a backup file you downloaded before.</p><input type="file" id="rfile" accept="application/json"></div>`}
+$('#tool').addEventListener('change',e=>{if(e.target.id==='vfile'||e.target.id==='pfile'){fileIn(e.target);return}if(e.target.id!=='rfile'||!e.target.files[0])return;const f=new FileReader();f.onload=()=>{try{const o=JSON.parse(f.result);['fav','chat','log','tasks','notes','model','tts','theme'].forEach(k=>{if(k in o)store.set(k,o[k])});toast('Restored. Reloading…');setTimeout(()=>location.reload(),900)}catch{toast('That file could not be read')}};f.readAsText(e.target.files[0])});
 $('#tool').addEventListener('click',e=>{
   const c=e.target.closest('[data-act="closeTool"]');if(c){$('#tool').classList.remove('open');return}
   const el=e.target.closest('[data-x]');if(!el)return;const a=el.dataset.x,i=+el.dataset.i;
@@ -262,11 +309,92 @@ $('#tool').addEventListener('click',e=>{
   else if(a==='editNote'){T.ni=i;paint()}
   else if(a==='newNote'){T.ni=null;T.draft='';paint()}
   else if(a==='delNote'){notes.splice(i,1);if(T.ni===i)T.ni=null;store.set('notes',notes);paint()}
+  else if(a==='open')openTool(el.dataset.id);
+  else if(a==='genre'){keep();T.opts.genre=el.dataset.g;delete T.opts.mstyle;paint()}
+  else if(a==='mkmusic')mkMusic();
+  else if(a==='cp')navigator.clipboard.writeText(T.mus[el.dataset.k]).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));
+  else if(a==='cpall')navigator.clipboard.writeText(MF.filter(([k])=>T.mus[k]).map(([k,l])=>l+':\n'+T.mus[k]).join('\n\n')).then(()=>toast('Copied all'));
+  else if(a==='shmode'){keep();T.opts.mode=el.dataset.m;paint()}
+  else if(a==='mkshorts')mkShorts();
+  else if(a==='mkpin')drawPin();
+  else if(a==='dlpin')$('#pc').toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='pin.png';l.click()});
+  else if(a==='speak')speak();
+  else if(a==='mkimg'){keep();const p=(T.ip||'').trim();if(!p)return;const d={Vertical:[768,1344],Horizontal:[1344,768],Square:[1024,1024]}[T.opts.isize||'Vertical'];T.iurl=`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${d[0]}&height=${d[1]}&nologo=true&seed=${Date.now()%99999}`;addLog('Image: '+p.slice(0,40));paint()}
+  else if(a==='export'){const o={};['fav','chat','log','tasks','notes','model','tts','theme'].forEach(k=>{const v=store.get(k,null);if(v!==null)o[k]=v});const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));const l=document.createElement('a');l.href=u;l.download='n-multimedia-backup.json';l.click()}
   else if(a==='key'){const k=el.dataset.k;if(T.ex==='Error')T.ex='';
     if(k==='C')T.ex='';else if(k==='⌫')T.ex=T.ex.slice(0,-1);
     else if(k==='='){if(/^[0-9+\-*/.() ]+$/.test(T.ex)){try{const r=Function('"use strict";return ('+T.ex+')')();T.ex=Number.isFinite(r)?String(parseFloat(r.toPrecision(12))):'Error'}catch{T.ex='Error'}}}
     else T.ex+=k;paint()}
 });
+/* phase 4 */
+AIT.key.o=[['Difficulty',['Any','Easy','Medium','Hard']],['Monthly searches',['Any','Low','Medium','High']]];AIT.key.g=1;
+AIT.key.m[0][1]='Use Google Search to find what people really type into Google about this topic. List 30 keywords. For each give estimated monthly searches (low/medium/high) and ranking difficulty (easy/medium/hard) with a one-line reason, and honour the Difficulty and Monthly searches filters (Any means no filter). Topic: ';
+AIT.autopost={n:'Auto Post Writer',ph:'What should the posts be about? (any language)',m:[['Posts','Write a day of ready-to-post social media posts about the subject below. Output a numbered list and start each item with its posting time (add a small random offset of a few minutes to each time). Follow the settings. Subject: '],['Trending','Write posts about what people are searching for today on the topic below. Output a numbered list and start each item with its posting time. Topic: ']],o:[['Post length',['30-60 words','60-110 words','120-180 words']],['Posts a day',['1','2','3','4','5','6','8']],['Wait between posts',['2 hours','3 hours','4 hours','6 hours']],['Post from',['06:00','08:00','10:00']],['Until',['20:00','22:00','23:00']],['Hashtags',['2-3 hashtags','No hashtags']],['Format',['Single post','Carousel: 5 short points']],['Series',['Off, every post is new','One story told in parts']]]};
+delete AIT.music;Object.assign(LOCAL,{music:'Music Scripts',shortsmk:'Shorts Maker',tiktok:'Bee TikTok',pindes:'Pin Designer'});
+const GEN={Phonk:['Drift Phonk','Cowbell Phonk','Memphis Phonk','Dark Phonk','Aggressive Phonk','Slowed Phonk'],'Brazilian Funk':['Funk Carioca','Funk Mandelão','Funk Automotivo','Funk Melody','Funk Rave','Funk Bruxaria'],BGM:['Lofi Chill / Study','Calm piano','Cinematic ambient','Upbeat acoustic','Dark ambient','Corporate light']};
+const MF=[['hook','Your hook, first 3 seconds'],['title','Song title'],['style','Style'],['negative','Negative styles'],['lyrics','Lyrics'],['adv','Advanced settings'],['p916','Image prompt, vertical 9:16'],['p169','Image prompt, horizontal 16:9'],['anim','Animate it (optional)']];
+const MSTEPS=['Open acemusic.ai and sign up for free.','Go to Create and choose "ACE-Step v1.5 XL" (Free).','Open the Custom tab.','Paste the Lyrics (leave empty for an instrumental).','Paste the Style.','Open Advanced: set Duration, Tempo and Key, paste the Negative styles, keep Thinking ON.','Add the Song title and press Generate. You get 2 versions.','Download the version you like as MP3.','Open Google Flow, pick Image mode and paste the image prompt.','Join the image and the music into a video and post it.'];
+function musicView(){const o=T.opts=T.opts||{};const g=o.genre||'Phonk',m=T.mus;
+  return `<div class="seg">${Object.keys(GEN).map(k=>`<button class="${k===g?'on':''}" data-x="genre" data-g="${k}">${k}</button>`).join('')}</div>
+  <div class="card"><label class="mu">Style</label><select class="topt" data-k="mstyle">${GEN[g].map(x=>`<option ${o.mstyle===x?'selected':''}>${x}</option>`).join('')}</select>
+  <label class="mu">Your idea (optional)</label><textarea id="tin" rows="2" placeholder="Leave empty and AI picks an idea">${esc(T.inp||'')}</textarea>
+  <label class="mu">Vocals</label><select class="topt" data-k="voc">${['Instrumental','With lyrics'].map(x=>`<option ${o.voc===x?'selected':''}>${x}</option>`).join('')}</select>
+  <button class="btn" data-x="mkmusic">${T.busy?'Working…':'Make my music script'}</button></div>${T.err?`<div class="card out">${esc(T.err)}</div>`:''}
+  ${m?`<div class="card"><button class="btn" data-x="cpall">Copy all</button></div>`+MF.map(([k,l])=>`<div class="card"><h4>${l}</h4><div class="out">${esc(k==='lyrics'&&!m[k]?'Leave the Lyrics box EMPTY. This track is an instrumental.':m[k]||'')}</div>${m[k]?`<div class="sugg" style="margin-top:8px"><button data-x="cp" data-k="${k}">Copy</button></div>`:''}</div>`).join('')+`<div class="card"><h4>Step by step</h4><ol>${MSTEPS.map(x=>`<li>${x}</li>`).join('')}</ol><div class="sugg"><a class="btn" href="https://acemusic.ai" target="_blank" rel="noopener">Open acemusic.ai</a> <a class="btn" href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Open Google Flow</a></div></div>`:''}`}
+async function mkMusic(){keep();if(T.busy)return;const o=T.opts,g=o.genre||'Phonk',st=o.mstyle||GEN[g][0],ins=(o.voc||'Instrumental')==='Instrumental';T.busy=true;T.err='';paint();
+  try{const r=await gemini([{role:'user',parts:[{text:`Write an acemusic.ai (ACE-Step) music script. Genre: ${g}. Style: ${st}. ${ins?'Instrumental, no vocals.':'With short lyrics.'} Idea: ${(T.inp||'').trim()||'pick a strong original idea'}. Return ONLY JSON with keys: hook (first 3 seconds, one sentence), title, style (comma separated tags, ends with ${ins?'"instrumental, no vocals"':'vocal tags'}), negative (comma separated tags to avoid), lyrics (${ins?'empty string':'verse and chorus with [Verse] [Chorus] tags'}), tempo (number), ts (like 4/4), key (like Eb minor), p916 (detailed vertical 9:16 album cover image prompt, no text, no real people, no logos), p169 (same scene as horizontal 16:9), anim (a short motion prompt to animate the cover).`}]}],'You output only valid JSON.',{generationConfig:{responseMimeType:'application/json'}});
+    const j=JSON.parse(r.replace(/```json|```/g,'').trim());j.adv=`Duration: Auto\nTempo (BPM): ${j.tempo}\nTime signature: ${j.ts||'4/4'}\nKey: ${j.key}\nThinking: ON (strength 70%)`;T.mus=j;addLog('Music script: '+(j.title||st))}
+  catch(e){T.err=e.message==='NOKEY'?'No Gemini key yet. Open Settings and add a free key.':'Could not make the script. '+e.message}
+  T.busy=false;paint()}
+/* shorts maker */
+function fileIn(i){const f=i.files[0];if(!f)return;keep();if(i.id==='vfile'){const S=T.sh=T.sh||{out:[]};S.url=URL.createObjectURL(f);S.name=f.name;const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{S.dur=Math.floor(v.duration);paint()};v.onerror=()=>{toast('Could not read this video')};v.src=S.url}
+  else{const im=new Image();im.onload=()=>{T.pimg=im;paint();drawPin()};im.src=URL.createObjectURL(f)}}
+function shortsView(){keep();const tk=T.id==='tiktok',o=T.opts=T.opts||{},S=T.sh=T.sh||{out:[]},earn=tk&&o.mode==='Earn';
+  const lens=earn?[65,90,120]:tk?[10,20,30]:[10,20,30,60],maxn=earn?2:5,n=Math.min(+o.count||Math.min(3,maxn),maxn),len=+o.len||lens[earn?0:2>lens.length-1?0:2],sel=(k,a,d)=>`<select class="topt" data-k="${k}">${a.map(x=>`<option ${String(o[k]??d)===String(x)?'selected':''}>${x}</option>`).join('')}</select>`;
+  const hist=store.get('vhist',[]);
+  return `${tk?`<div class="seg">${['Grow','Earn'].map(m=>`<button class="${(o.mode||'Grow')===m?'on':''}" data-x="shmode" data-m="${m}">${m}</button>`).join('')}</div><p class="mu">${earn?'TikTok only pays for videos over one minute, so every short runs past 60 seconds.':'Short, fast clips that make people stop scrolling.'}</p>`:''}
+  <div class="card"><h4>1. Your long video</h4><input type="file" id="vfile" accept="video/*"><p class="mu">${S.name?esc(S.name)+(S.dur?' · '+S.dur+' sec':''):'MP4 or MOV from your phone. It never leaves your device.'}</p>
+  <h4>2. Your shorts</h4><label class="mu">How many</label>${sel('count',Array.from({length:maxn},(_,i)=>i+1),n)}<label class="mu">Length of each (sec)</label>${sel('len',lens,len)}
+  <label class="mu">Where each short starts (seconds)</label>${Array.from({length:n},(_,i)=>`<input class="tval" data-k="s${i}" type="number" min="0" value="${o['s'+i]??Math.round(i*Math.max(0,(S.dur||0)-len)/Math.max(1,n-1))}">`).join('')}
+  <h4>3. Look</h4><label class="mu">Hook text (top)</label><input class="tval" data-k="hook" placeholder="THIS VOLCANO ERUPTS EVERY DAY" value="${esc(o.hook||'')}"><label class="mu">Video in the frame</label>${sel('frame',['Fill the screen','Show all, blurred sides'],'Fill the screen')}
+  <label class="mu">Name at the bottom</label><input class="tval" data-k="name" value="${esc(o.name||'')}"><label class="mu">Website or handle</label><input class="tval" data-k="handle" placeholder="@yourname" value="${esc(o.handle||'')}">
+  <p class="mu">Use your own videos, or videos you have the right to use. Reposting other people's videos can get your account limited.</p>
+  <button class="btn" data-x="mkshorts">${S.busy||('Make '+n+' short'+(n>1?'s':''))}</button></div>
+  ${S.out.map(x=>`<div class="card"><video src="${x.url}" controls playsinline style="width:100%;border-radius:14px;max-height:70vh"></video><p><a class="btn" href="${x.url}" download="${x.name}">Download</a></p></div>`).join('')}
+  <div class="card"><h4>My shorts on this device</h4>${hist.length?hist.map(h=>`<p class="mu">${esc(h.n)} · ${new Date(h.at).toLocaleString()}</p>`).join(''):'<p class="mu">No shorts yet. Names are kept here; download each short after making it.</p>'}</div>`}
+function wrapT(x,t,w){const ws=t.split(' '),L=[];let c='';for(const a of ws){const q=c?c+' '+a:a;if(x.measureText(q).width>w&&c){L.push(c);c=a}else c=q}if(c)L.push(c);return L.slice(0,3)}
+async function mkShorts(){keep();const S=T.sh,o=T.opts,tk=T.id==='tiktok',earn=tk&&o.mode==='Earn';if(!S.url){toast('Pick a video first');return}
+  const maxn=earn?2:5,n=Math.min(+o.count||Math.min(3,maxn),maxn),len=+o.len||(earn?65:30);S.out=[];
+  try{for(let i=0;i<n;i++){S.busy=`Making short ${i+1} of ${n}…`;paint();const st=+(o['s'+i]??0);const url=await recShort(S.url,st,Math.min(len,Math.max(3,(S.dur||len)-st)),o);const name=`short-${Date.now()%100000}-${i+1}.webm`;S.out.push({url,name});const h=store.get('vhist',[]);h.unshift({n:name,at:Date.now()});store.set('vhist',h.slice(0,18))}addLog('Made '+n+' shorts')}
+  catch(e){toast('Could not make the short: '+e.message)}
+  S.busy='';paint()}
+async function recShort(src,st,len,o){const v=document.createElement('video');v.src=src;v.playsInline=true;await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('video not readable'))});
+  v.currentTime=st;await new Promise(r=>{v.onseeked=r});const c=document.createElement('canvas');c.width=540;c.height=960;const x=c.getContext('2d'),cs=c.captureStream(30);
+  try{const vs=v.captureStream();vs.getAudioTracks().forEach(t=>cs.addTrack(t))}catch{}
+  const mt=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?'video/webm;codecs=vp8,opus':'video/webm',rec=new MediaRecorder(cs,{mimeType:mt}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>{rec.onstop=r});
+  const TH=170,BH=110,AH=c.height-TH-BH,blur=(o.frame||'').startsWith('Show');
+  const draw=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const vw=v.videoWidth,vh=v.videoHeight;x.save();x.beginPath();x.rect(0,TH,c.width,AH);x.clip();
+    if(blur){x.filter='blur(18px)';const s=Math.max(c.width/vw,AH/vh);x.drawImage(v,(c.width-vw*s)/2,TH+(AH-vh*s)/2,vw*s,vh*s);x.filter='none'}
+    const s=blur?Math.min(c.width/vw,AH/vh):Math.max(c.width/vw,AH/vh);x.drawImage(v,(c.width-vw*s)/2,TH+(AH-vh*s)/2,vw*s,vh*s);x.restore();
+    x.textAlign='center';x.fillStyle='#111';x.font='900 40px sans-serif';const L=wrapT(x,(o.hook||'').toUpperCase(),c.width-60);L.forEach((l,i)=>x.fillText(l,c.width/2,70+i*46-(L.length-1)*14));
+    x.fillStyle='#e11d48';x.fillRect(0,TH-6,c.width,6);x.fillStyle='#111';x.font='800 32px sans-serif';x.fillText(o.name||'',c.width/2,c.height-BH+48);x.fillStyle='#666';x.font='600 22px sans-serif';x.fillText(o.handle||'',c.width/2,c.height-BH+84)};
+  rec.start();await v.play();await new Promise(res=>{const f=()=>{draw();if(v.currentTime-st>=len||v.ended)res();else requestAnimationFrame(f)};f()});v.pause();rec.stop();await done;return URL.createObjectURL(new Blob(ch,{type:'video/webm'}))}
+/* pin designer */
+const PC={Amber:'#f5b800',Rose:'#e8527a',Sky:'#38a8e8',Mint:'#3cc9a0',Flame:'#f2541b',Black:'#1b1b1b'};
+function pinView(){keep();const o=T.opts=T.opts||{},sel=(k,a)=>`<select class="topt" data-k="${k}">${a.map(x=>`<option ${o[k]===x?'selected':''}>${x}</option>`).join('')}</select>`;
+  return `<div class="card"><label class="mu">Product picture</label><input type="file" id="pfile" accept="image/*"><label class="mu">Title</label><input class="tval" data-k="ptitle" value="${esc(o.ptitle||'')}" placeholder="Soft Cotton Summer Dress"><label class="mu">Small line under the picture</label><input class="tval" data-k="pline" value="${esc(o.pline||'')}" placeholder="Light, easy to wash, under 20 dollars"><label class="mu">Style</label>${sel('pstyle',['Card','Photo','Overlay','Slant','Sticker','Edge'])}<label class="mu">Colour</label>${sel('pcol',Object.keys(PC))}<label class="mu">Your name at the bottom</label><input class="tval" data-k="pname" value="${esc(o.pname||'')}" placeholder="yoursite.com">
+  <button class="btn" data-x="mkpin">Make pin</button> <button class="chip" data-x="dlpin">Download PNG</button></div><div class="card"><canvas id="pc" width="1000" height="1500" style="width:100%;border-radius:14px;background:#eee"></canvas><p class="mu">1000 × 1500, the size Pinterest shows best.</p></div>`}
+function drawPin(){keep();const cv=$('#pc');if(!cv)return;const o=T.opts||{},x=cv.getContext('2d'),W=1000,H=1500,col=PC[o.pcol||'Amber'],im=T.pimg,st=o.pstyle||'Card',dk=(o.pcol||'Amber')==='Black'?'#fff':'#1b1b1b';
+  const fit=(a,b,c,d,cover)=>{if(!im){x.fillStyle='rgba(255,255,255,.7)';x.fillRect(a,b,c,d);return}const s=cover?Math.max(c/im.width,d/im.height):Math.min(c/im.width,d/im.height);x.save();x.beginPath();x.rect(a,b,c,d);x.clip();x.drawImage(im,a+(c-im.width*s)/2,b+(d-im.height*s)/2,im.width*s,im.height*s);x.restore()};
+  const tx=(t,cx,y,sz,cl,w=880)=>{x.textAlign='center';x.fillStyle=cl;x.font=`800 ${sz}px sans-serif`;wrapT(x,t,w).forEach((l,i)=>x.fillText(l,cx,y+i*sz*1.15))};
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);const t=o.ptitle||'Your title',ln=o.pline||'',nm=o.pname||'';
+  if(st==='Card'){x.fillStyle=col;x.fillRect(0,0,W,H);tx(t,W/2,150,84,dk);fit(80,380,840,880,false);tx(ln,W/2,1330,40,dk)}
+  else if(st==='Photo'){fit(0,0,W,1000,true);tx(t,W/2,1120,70,'#1b1b1b');tx(ln,W/2,1330,36,'#555');x.fillStyle=col;x.fillRect(0,0,W,16)}
+  else if(st==='Overlay'){fit(0,0,W,H,true);const g=x.createLinearGradient(0,800,0,H);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.85)');x.fillStyle=g;x.fillRect(0,800,W,700);x.fillStyle=col;x.fillRect(80,1090,120,10);tx(t,W/2,1190,76,'#fff');tx(ln,W/2,1380,36,'#ddd')}
+  else if(st==='Slant'){fit(0,300,W,1000,true);x.fillStyle=col;x.beginPath();x.moveTo(0,0);x.lineTo(W,0);x.lineTo(W,300);x.lineTo(0,420);x.fill();tx(t,W/2,140,76,dk);x.fillStyle='#fff';x.fillRect(0,1300,W,200);tx(ln,W/2,1390,38,'#444')}
+  else if(st==='Sticker'){fit(0,0,W,H,true);x.fillStyle='#fff';x.beginPath();x.roundRect?x.roundRect(110,1010,780,300,40):x.rect(110,1010,780,300);x.fill();x.fillStyle=col;x.fillRect(440,1040,120,12);tx(t,W/2,1140,64,'#1b1b1b',700);tx(ln,W/2,1270,32,'#555',700)}
+  else{x.fillStyle=col;x.fillRect(0,0,W,H);fit(50,50,900,1180,true);tx(t,W/2,1330,64,dk);tx(ln,W/2,1440,32,dk)}
+  if(nm&&st!=='Slant'){x.textAlign='center';x.fillStyle=st==='Photo'||st==='Sticker'?'#555':(st==='Overlay'?'#fff':dk);x.font='700 30px sans-serif';x.fillText(nm,W/2,H-24)}}
 /* actions */
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
@@ -277,7 +405,7 @@ document.addEventListener('click',e=>{
   else if(act==='fav'){S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):[...S.fav,id];store.set('fav',S.fav);render()}
   else if(act==='mod'&&id==='ai'||act==='openChat'){$('#chat').classList.add('open');drawChat();setTimeout(()=>$('#inp').focus(),50)}
   else if(act==='sub'&&toolReady(id))openTool(id);
-  else if(act==='mod'||act==='sub'){const x=[...MOD,...SUB].find(v=>v.id===id);alert((x.n)+'\n\nComing in the next phase.')}
+  else if(act==='mod')openMod(id);
   else if(act==='closeChat')$('#chat').classList.remove('open');
   else if(act==='clearChat'){if(confirm('Clear this conversation?')){hist=[];store.set('chat',[]);drawChat()}}
   else if(act==='send')send();
