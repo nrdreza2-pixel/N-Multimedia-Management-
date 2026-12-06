@@ -255,7 +255,7 @@ const toolReady=id=>!!(AIT[id]||LOCAL[id]);
 function toast(m){const d=document.createElement('div');d.id='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),1600)}
 function openTool(id){T={id,mode:0,lang:0,inp:'',out:'',busy:false,ni:null,draft:'',ex:''};$('#ttl').textContent=(AIT[id]||{n:LOCAL[id]}).n;paint();$('#tool').classList.add('open')}
 function keep(){const a=$('#tin');if(a)T.inp=a.value;const l=$('#tlang');if(l)T.lang=+l.value;const b=$('#nbody');if(b&&T.ni==null)T.draft=b.value;const v=$('#vin');if(v)T.vtxt=v.value;const q=$('#iin');if(q)T.ip=q.value;T.opts=T.opts||{};document.querySelectorAll('.topt,.tval').forEach(x=>{T.opts[x.dataset.k]=x.value})}
-function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView,img:imgView,voice:voiceView,file:fileView,music:musicView,shortsmk:shortsView,tiktok:shortsView,pindes:pinView,accounts:accView,newpost:npView})[T.id]()}
+function paint(){$('#tbody').innerHTML=AIT[T.id]?aiView():({task:taskView,note:noteView,cal:calcView,img:imgView,voice:voiceView,file:fileView,music:musicView,shortsmk:shortsView,tiktok:shortsView,pindes:pinView,accounts:accView,newpost:npView,vmaker:vmView})[T.id]()}
 function openMod(id){const m=MOD.find(x=>x.id===id);const ids=MODT[id]||SUB.map(x=>x.id);T={mod:id};$('#ttl').textContent=m.n;
   $('#tbody').innerHTML=`<p class="mu" style="margin:8px 2px 0">${m.d}</p>`+ids.map(i=>{const t=SUB.find(x=>x.id===i);return `<button class="row" data-x="open" data-id="${i}"><span class="em" style="background:var(--bg)">${t.e}</span><div><b>${t.n}</b></div><span class="go">›</span></button>`}).join('');$('#tool').classList.add('open')}
 function aiView(){const c=AIT[T.id];T.opts=T.opts||{};
@@ -438,6 +438,245 @@ async function sendNP(){keep();if(T.busy)return;const text=(T.inp||'').trim();if
     out.push('✅ '+nm+(at&&k==='fb'?' scheduled':' posted'));log.unshift({ok:1,t:nm+': '+text.slice(0,40),at:Date.now()})}
   catch(e){out.push('❌ '+nm+': '+e.message);log.unshift({ok:0,t:nm+': '+text.slice(0,40),at:Date.now()})}}
   store.set('plog',log.slice(0,30));T.res=out.join('\n');T.busy=false;addLog('Post sent');paint()}
+/* ===== Video Maker: script, voice, pictures and animation, recorded in the browser ===== */
+const VL=[['বাংলা','Bengali',0,0,'ফলো করুন আরও জানতে'],['English','English',0,0,'Follow for more'],['हिन्दी','Hindi',0,0,'और जानने के लिए फ़ॉलो करें'],['اردو','Urdu',1,0,'مزید کے لیے فالو کریں'],['中文','Simplified Chinese',0,1,'点击关注探索更多'],['العربية','Arabic',1,0,'تابعنا للمزيد'],['Español','Spanish',0,0,'Síguenos para más'],['Français','French',0,0,'Abonne-toi pour plus'],['Bahasa Indonesia','Indonesian',0,0,'Ikuti untuk lainnya'],['Türkçe','Turkish',0,0,'Daha fazlası için takip et'],['日本語','Japanese',0,1,'フォローしてもっと見る'],['한국어','Korean',0,0,'팔로우하고 더 보기'],['Português','Portuguese',0,0,'Siga para mais'],['Русский','Russian',0,0,'Подпишись, чтобы узнать больше'],['Deutsch','German',0,0,'Folge für mehr']];
+const VCAT=['Space and science','Strange history','Ancient worlds','Animals and nature','Human body and health','Money and business','Fitness tips','Stories and folk tales','Islamic golden age','Tech and AI explained','Travel and places','Anything (use my topic)'];
+const VR={'9:16':[540,960,720,1280],'16:9':[960,540,1280,720],'1:1':[720,720,960,960],'4:5':[576,720,768,960]};
+const VIMG={'9:16':[576,1024],'16:9':[1024,576],'1:1':[768,768],'4:5':[768,960]};
+const VRL={'9:16':'9:16 · Shorts, Reels, TikTok','16:9':'16:9 · YouTube long video','1:1':'1:1 · Square post','4:5':'4:5 · Instagram feed'};
+const VLEN_S=[[30,'30 seconds'],[45,'45 seconds'],[60,'1 minute'],[90,'1.5 minutes'],[120,'2 minutes']];
+const VLEN_L=[[60,'1 minute'],[120,'2 minutes'],[180,'3 minutes'],[240,'4 minutes'],[300,'5 minutes']];
+const VACC={Rose:'#e11d48',Blue:'#1f5cff',Amber:'#f59e0b',Green:'#16a34a',Violet:'#7c3aed',Orange:'#ea580c'};
+const VHUE={Rose:345,Blue:222,Amber:38,Green:142,Violet:262,Orange:22};
+const VFF='"Hind Siliguri","Noto Sans","Noto Sans SC","Noto Sans JP","Noto Sans Arabic",system-ui,sans-serif';
+SUB.push({id:'vmaker',n:'Video Maker',e:'🎥'});
+Object.assign(LOCAL,{vmaker:'Video Maker'});
+MODT.studio.unshift('vmaker');
+if(!store.get('vm_seen',0)){store.set('vm_seen',1);if(!S.fav.includes('vmaker')){S.fav.push('vmaker');store.set('fav',S.fav)}}
+
+const vm=()=>T.vm=T.vm||{sc:null,up:[],aud:null,mus:null,busy:false,stat:'',out:null,err:''};
+const vlg=o=>VL[+o.vlang||0]||VL[0];
+const vsleep=ms=>new Promise(r=>setTimeout(r,ms));
+const mmss=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const vEst=(t,cjk)=>{t=(t||'').trim();if(!t)return 0;return cjk?t.replace(/\s/g,'').length/4.2:t.split(/\s+/).length/2.3};
+function vparams(o){const ratio=VR[o.vratio]?o.vratio:'9:16',long=ratio==='16:9',lens=long?VLEN_L:VLEN_S;const len=lens.some(a=>String(a[0])===String(o.vlen))?+o.vlen:(long?180:60);return{ratio,long,lens,len,max:long?300:120}}
+function vsync(){const V=T.vm;if(!V||!V.sc)return;document.querySelectorAll('.vsf').forEach(e=>{V.sc[e.dataset.f]=e.value});document.querySelectorAll('.vsn').forEach(e=>{const s=V.sc.scenes[+e.dataset.i];if(s)s[e.dataset.f]=e.value})}
+
+function vmScript(V){const s=V.sc;if(!s)return '';const o=T.opts||{},L=vlg(o);
+  const f=(k,l,ph)=>`<label class="mu">${l}</label><input class="vsf" data-f="${k}" value="${esc(s[k]||'')}" placeholder="${ph||''}">`;
+  const secs=Math.round(s.scenes.reduce((a,x)=>a+vEst(x.narration,!!L[3]),0));
+  return `<div class="card"><h4>2. Script</h4>${f('title','Title (shows at the top)','')}${f('hl','Word to highlight in the title','')}${f('cta','Call to action (shows at the bottom)','')}${f('cta_hl','Word to highlight in it','')}
+  ${s.scenes.map((x,i)=>`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><div style="display:flex;align-items:center"><b style="flex:1">Scene ${i+1}</b><button data-x="vmdel" data-i="${i}" aria-label="Delete scene">✕</button></div><textarea class="vsn" data-i="${i}" data-f="narration" rows="3" aria-label="Narration">${esc(x.narration||'')}</textarea><input class="vsn" data-i="${i}" data-f="img" value="${esc(x.img||'')}" placeholder="Picture idea (English works best)"><input class="vsn" data-i="${i}" data-f="big" value="${esc(x.big||'')}" placeholder="Big keyword (used when there is no picture)"></div>`).join('')}
+  <div class="sugg" style="margin-top:12px"><button data-x="vmadd">+ Add scene</button><button data-x="vmcopy">Copy script</button><button data-x="vmnote">Save to Notes</button></div>
+  <p class="mu" style="margin-top:10px">About ${secs} seconds of speech. The AI can make mistakes, so check the facts before you post.</p></div>`}
+
+function vmView(){const o=T.opts=T.opts||{},V=vm(),P=vparams(o);o.vratio=P.ratio;o.vlen=P.len;
+  if(V.busy)return `<div class="card"><h4 id="vstat">${esc(V.stat||'Working…')}</h4><div id="vlive"></div><button class="chip" data-x="vmstop">Stop</button><p class="mu" style="margin-top:10px">Keep this screen on and stay on this page while it works. Recording takes as long as the video itself.</p></div>`;
+  const sel=(k,a,d)=>`<select class="topt" data-k="${k}">${a.map(z=>{const v=Array.isArray(z)?z[0]:z,l=Array.isArray(z)?z[1]:z;return `<option value="${esc(String(v))}" ${String(o[k]??d)===String(v)?'selected':''}>${esc(String(l))}</option>`}).join('')}</select>`;
+  const voice=o.vvoice||'Gemini voice',pic=o.vpic||'AI pictures (free)';
+  return `<div class="card"><h4>1. Idea</h4><label class="mu">Category</label>${sel('vcat',VCAT,VCAT[0])}
+  <label class="mu">Topic (leave empty and AI picks one), or paste your own narration</label><textarea id="tin" rows="4" placeholder="Why does space have a smell?" aria-label="Topic">${esc(T.inp||'')}</textarea>
+  <label class="mu">Language of the video</label>${sel('vlang',VL.map((l,i)=>[i,l[0]+' · '+l[1]]),0)}
+  <label class="mu">Shape</label>${sel('vratio',Object.keys(VRL).map(k=>[k,VRL[k]]),'9:16')}
+  <label class="mu">Length</label>${sel('vlen',P.lens,P.len)}
+  <p class="mu">9:16, 1:1 and 4:5 videos can be up to 2 minutes. 16:9 videos can be up to 5 minutes.</p>
+  <button class="btn" data-x="vmwrite">Write script with AI</button> <button class="chip" data-x="vmown">Use my own text</button></div>
+  ${vmScript(V)}
+  <div class="card"><h4>3. Look and sound</h4>
+  <label class="mu">Layout</label>${sel('vlay',['Explainer card','Full screen'],'Explainer card')}
+  <label class="mu">Theme</label>${sel('vthm',['Light','Dark'],'Light')}
+  <label class="mu">Colour</label>${sel('vacc',Object.keys(VACC),'Rose')}
+  <label class="mu">Quality</label>${sel('vq',[['Standard','Standard (lighter file)'],['HD','HD (bigger file)']],'Standard')}
+  <label class="mu">Pictures</label>${sel('vpic',['AI pictures (free)','My pictures','No pictures (motion graphics)'],'AI pictures (free)')}
+  ${pic==='My pictures'?`<input type="file" id="vimgs" accept="image/*" multiple><p class="mu">${V.up.length?V.up.length+' picture'+(V.up.length>1?'s':'')+' added, used in order and repeated if needed. ':'Pick the pictures for your scenes. '}${V.up.length?'<button class="chip" data-x="vmclr">Clear</button>':''}</p>`:''}
+  ${pic.startsWith('AI')?'<p class="mu">AI pictures come from a free service (pollinations.ai). It can be slow or busy, and any picture that fails becomes an animated colour scene.</p>':''}
+  <label class="mu">Voice</label>${sel('vvoice',['Gemini voice','My audio file','No voice'],'Gemini voice')}
+  ${voice==='Gemini voice'?`<label class="mu">Voice style</label>${sel('vvn',VOICES.map(([v,d])=>[v,v+' · '+d]),'Charon')}`:''}
+  ${voice==='My audio file'?`<input type="file" id="vaud" accept="audio/*"><p class="mu">${V.aud?esc(V.aud.name):'Your own voice-over. The scenes are timed to it.'}</p>`:''}
+  <label class="mu">Background music (optional)</label><input type="file" id="vmus" accept="audio/*"><p class="mu">${V.mus?esc(V.mus.name)+' ':'Plays softly under the voice. Use music you have the right to use. '}${V.mus?'<button class="chip" data-x="vmclrmus">Remove</button>':''}</p>
+  <label class="mu">Channel name (small line at the bottom, optional)</label><input class="tval" data-k="vname" value="${esc(o.vname||'')}" placeholder="@yourchannel">
+  <button class="btn" data-x="vmmake">Make video</button>
+  <p class="mu" style="margin-top:10px">The video is recorded live in this browser, so it takes as long as the video itself. Keep the screen on and this page open. Chrome works best.</p></div>
+  ${V.err?`<div class="card out">${esc(V.err)}</div>`:''}
+  ${V.out?`<div class="card"><h4>Your video</h4><video src="${V.out.url}" controls playsinline style="width:100%;border-radius:14px;max-height:70vh"></video><p class="mu" style="margin-top:8px">${mmss(V.out.dur)} · ${(V.out.size/1048576).toFixed(1)} MB · ${esc(V.out.name.split('.').pop().toUpperCase())}</p>${V.out.notes.map(n=>`<p class="mu">${esc(n)}</p>`).join('')}<a class="btn" href="${V.out.url}" download="${esc(V.out.name)}">Download</a></div>`:''}`}
+
+/* script writing */
+async function vmWrite(){keep();vsync();const V=vm();if(V.busy)return;const o=T.opts,L=vlg(o),P=vparams(o),sec=P.long?10:7,n=Math.max(4,Math.round(P.len/sec)),per=P.len/n;
+  const words=L[3]?Math.round(per*4)+' characters':Math.round(per*2.2)+' words';
+  const topic=(T.inp||'').trim()||'pick a strong, surprising topic yourself';
+  const prompt=`Write a faceless explainer video script in ${L[1]}.
+Category: ${o.vcat||VCAT[0]}. Topic: ${topic}.
+Video: ${P.ratio} format, about ${P.len} seconds in total, exactly ${n} scenes, each scene spoken in about ${Math.round(per)} seconds (${words}).
+Return ONLY JSON shaped like {"title":"","hl":"","cta":"","cta_hl":"","scenes":[{"narration":"","big":"","img":""}]}.
+Rules:
+- title: a curious, click-worthy on-screen title in ${L[1]}, at most 8 words. hl: the 1-2 most important words, copied exactly from the title.
+- cta: a short call to action in ${L[1]} (like follow for more), at most 8 words. cta_hl: 1-2 words copied exactly from the cta.
+- Scene 1 is a strong hook. The last scene wraps up. Facts must be true. Do not invent numbers, quotes or names.
+- narration: natural spoken ${L[1]}, about ${words} per scene, no emojis, no stage directions, no scene numbers.
+- big: a 1-3 word keyword for the scene, in ${L[1]}.
+- img: a detailed English image prompt for the scene (subject, setting, light, style). No text, no logos, no real people.`;
+  V.busy=true;V.err='';V.stat='Writing the script…';const rp=()=>{if(T.vm===V)paint()};rp();
+  try{const txt=await gemini([{role:'user',parts:[{text:prompt}]}],'You output only valid JSON.',{generationConfig:{responseMimeType:'application/json',maxOutputTokens:16384,temperature:.8}});
+    let j;try{j=JSON.parse(txt)}catch{const a=txt.indexOf('{'),b=txt.lastIndexOf('}');j=JSON.parse(txt.slice(a,b+1))}
+    const sc={title:String(j.title||'').trim(),hl:String(j.hl||'').trim(),cta:String(j.cta||L[4]).trim(),cta_hl:String(j.cta_hl||'').trim(),scenes:(j.scenes||[]).map(s=>({narration:String(s.narration||'').trim(),big:String(s.big||'').trim(),img:String(s.img||'').trim()})).filter(s=>s.narration).slice(0,n+6)};
+    if(!sc.scenes.length)throw new Error('The AI did not return any scenes. Try again.');V.sc=sc;addLog('Video script: '+(sc.title||topic).slice(0,40))}
+  catch(e){V.err=e.message==='NOKEY'?'No Gemini key yet. Open Settings and add a free key, then try again.':'Could not write the script. '+e.message}
+  V.busy=false;rp()}
+function vmOwn(){keep();vsync();const V=vm(),o=T.opts,L=vlg(o),P=vparams(o),cjk=!!L[3],txt=(T.inp||'').trim();
+  if(txt.length<20){toast('Paste your narration in the box first');return}
+  let paras=txt.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
+  if(paras.length<2){const ss=txt.replace(/\s+/g,' ').match(/[^.!?।॥？！。]+[.!?।॥？！。]*/g)||[txt];paras=[];let cur='';for(const s of ss){cur=cur?cur+' '+s.trim():s.trim();if(vEst(cur,cjk)>=(P.long?9:6.5)){paras.push(cur);cur=''}}if(cur)paras.push(cur)}
+  const cta=L[4];V.sc={title:paras[0].slice(0,cjk?16:50),hl:'',cta,cta_hl:cjk?cta.slice(0,2):cta.split(' ')[0],scenes:paras.slice(0,60).map(p=>({narration:p,big:'',img:p.slice(0,140)}))};V.err='';paint()}
+
+/* text layout helpers */
+const VCJK='\\u3000-\\u9fff\\uf900-\\ufaff\\u3040-\\u30ff\\uff00-\\uffef';
+const vTokRe=new RegExp('(\\s*)([' +VCJK+ ']|[^\\s'+VCJK+']+)','g');
+function vTok(x,text,h,pe){const out=[];let m,first=true;vTokRe.lastIndex=0;while((m=vTokRe.exec(text))){out.push({t:m[2],h,sp:m[1].length>0||(first&&pe),w:x.measureText(m[2]).width});first=false}return out}
+function vLines(x,text,hl,maxW,rtl){text=(text||'').trim();if(!text)return[];const sw=x.measureText(' ').width;
+  if(rtl){const ws=text.split(/\s+/),L=[];let c='';for(const w of ws){const q=c?c+' '+w:w;if(c&&x.measureText(q).width>maxW){L.push(c);c=w}else c=q}if(c)L.push(c);return L.map(s=>[{t:s,h:0,sp:0,w:x.measureText(s).width}])}
+  let segs=[[text,0]];const k=hl?text.indexOf(hl):-1;if(k>=0)segs=[[text.slice(0,k),0],[hl,1],[text.slice(k+hl.length),0]].filter(s=>s[0]);
+  let toks=[],pe=false;for(const [s,h] of segs){toks=toks.concat(vTok(x,s,h,pe));pe=/\s$/.test(s)}
+  const L=[];let cur=[],cw=0;for(const t of toks){const add=(cur.length&&t.sp?sw:0)+t.w;if(cur.length&&cw+add>maxW){L.push(cur);cur=[Object.assign({},t,{sp:0})];cw=t.w}else{cur.push(t);cw+=add}}if(cur.length)L.push(cur);return L}
+function vFit(x,text,hl,maxW,maxH,sz0,maxLines,rtl){let used=sz0,ln=[];for(let sz=sz0;sz>=sz0*.55;sz-=2){used=sz;x.font=`700 ${sz}px ${VFF}`;ln=vLines(x,text,hl,maxW,rtl);if(ln.length<=maxLines&&ln.length*sz*1.32<=maxH)break}return{ln,sz:used}}
+const vRR=(x,a,b,c,d,r)=>{x.beginPath();x.roundRect?x.roundRect(a,b,c,d,r):x.rect(a,b,c,d)};
+function vDraw(x,lines,cx,cy,sz,ink,acc){const sw=x.measureText(' ').width,lh=sz*1.32,pad=sz*.16;x.textBaseline='middle';x.textAlign='left';
+  lines.forEach((ln,li)=>{const y=cy+(li-(lines.length-1)/2)*lh;let w=0;ln.forEach((t,i)=>{w+=(i&&t.sp?sw:0)+t.w});let p=cx-w/2;ln.forEach((t,i)=>{if(i&&t.sp)p+=sw;t.x=p;p+=t.w});
+    for(let i=0;i<ln.length;){if(!ln[i].h){i++;continue}let j=i;while(j+1<ln.length&&ln[j+1].h)j++;vRR(x,ln[i].x-pad,y-lh*.46,ln[j].x+ln[j].w-ln[i].x+pad*2,lh*.92,sz*.2);x.fillStyle=acc;x.fill();i=j+1}
+    ln.forEach(t=>{x.fillStyle=t.h?'#fff':ink;x.fillText(t.t,t.x,y)})})}
+function vCap(x,lines,cx,bottom,sz,al){const sw=x.measureText(' ').width,lh=sz*1.5,pad=sz*.42;x.textBaseline='middle';x.textAlign='left';x.globalAlpha=al;
+  lines.forEach((ln,li)=>{let w=0;ln.forEach((t,i)=>{w+=(i&&t.sp?sw:0)+t.w});const y=bottom-(lines.length-1-li)*lh-lh/2;vRR(x,cx-w/2-pad,y-lh/2+2,w+pad*2,lh-4,sz*.3);x.fillStyle='#ffd21f';x.fill();let p=cx-w/2;x.fillStyle='#111';ln.forEach((t,i)=>{if(i&&t.sp)p+=sw;x.fillText(t.t,p,y);p+=t.w})});x.globalAlpha=1}
+function vPhr(text,cjk){const max=cjk?16:34,vl=s=>s.length;
+  const segs=(text.replace(/\s+/g,' ').trim().match(/[^.!?।॥？！。…،,，、;；:：\n]+[.!?।॥？！。…،,，、;；:：]*/g)||[text]).map(s=>s.trim()).filter(Boolean);
+  const out=[];for(const s of segs){const l=out[out.length-1];if(l&&vl(l)<(cjk?6:12))out[out.length-1]=cjk?l+s:l+' '+s;else out.push(s)}
+  const res=[];for(const s of out){if(vl(s)<=max*1.3){res.push(s);continue}
+    if(cjk){for(let i=0;i<s.length;i+=max)res.push(s.slice(i,i+max))}else{let c='';for(const a of s.split(' ')){if(c&&(c+' '+a).length>max){res.push(c);c=a}else c=c?c+' '+a:a}if(c)res.push(c)}}
+  return res}
+
+/* audio helpers */
+function pcmBuf(ac,b64,rate){const bin=atob(b64),n=bin.length>>1,buf=ac.createBuffer(1,n,rate),ch=buf.getChannelData(0);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;ch[i]=v/32768}return buf}
+async function vWait(sec,V,msg,vstat){for(let s=sec;s>0;s--){if(V.cancel)throw new Error('Stopped');vstat(msg+' ('+s+'s)');await vsleep(1000)}}
+async function vTTS(text,vn,V,vstat){const keys=store.get('keys',[]);if(!keys.length)throw new Error('No Gemini key yet. Open Settings and add a free key.');
+  const model=store.get('tts','gemini-3.8-flash-lite-tts'),url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;let last='';
+  const body=vc=>JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:vc}}});
+  for(let att=0;att<7;att++){if(V.cancel)throw new Error('Stopped');const hd={'Content-Type':'application/json','x-goog-api-key':keys[(S.kIdx+att)%keys.length]};
+    let r=await fetch(url,{method:'POST',headers:hd,body:body({prebuiltVoiceConfig:{voiceName:vn}})});
+    if(r.status===400)r=await fetch(url,{method:'POST',headers:hd,body:body({voice:vn})});
+    if(r.ok){const j=await r.json();const p=(j.candidates?.[0]?.content?.parts||[]).find(z=>z.inlineData);if(p){const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');return{data:p.inlineData.data,rate:m?+m[1]:24000}}last='No audio came back.';await vsleep(1500);continue}
+    const e=await r.json().catch(()=>({}));last=r.status+': '+(e.error?.message||'request failed');
+    if([429,500,503,403].includes(r.status)){if(att>=keys.length-1)await vWait(18,V,'Voice limit reached, waiting',vstat);continue}
+    break}
+  throw new Error(last||'voice failed')}
+async function vFetchImg(p,w,h,seed,V){for(let a=0;a<2;a++){if(V.cancel)return null;try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),45000);const r=await fetch(`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${w}&height=${h}&nologo=true&seed=${seed+a}`,{signal:ac.signal});clearTimeout(tm);if(!r.ok)throw 0;return await createImageBitmap(await r.blob())}catch{}}return null}
+
+/* the maker */
+async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.opts||{},P=vparams(o),L=vlg(o),rtl=!!L[2],cjk=!!L[3],sc=V.sc;
+  if(!sc||!sc.scenes.some(s=>(s.narration||'').trim())){toast('Write or paste a script first');return}
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('This browser cannot record video. Please use Chrome.');return}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC){toast('Audio is not supported in this browser');return}
+  const ac=new AC();ac.resume&&ac.resume();sc.scenes=sc.scenes.filter(s=>(s.narration||'').trim());
+  const rp=()=>{if(T.vm===V)paint()},vstat=m=>{V.stat=m;const e=$('#vstat');if(e&&T.vm===V)e.textContent=m};
+  V.busy=true;V.cancel=false;V.err='';V.lost=false;V.stat='Getting ready…';if(V.out){URL.revokeObjectURL(V.out.url);V.out=null}rp();
+  let wl=null;try{wl=await navigator.wakeLock?.request('screen')}catch{}
+  const notes=[];
+  try{
+    const ratio=P.ratio,q=o.vq==='HD'?2:0,W=VR[ratio][q],H=VR[ratio][q+1],u=Math.min(W,H)/540,pt=H>=W;
+    const mode=o.vvoice||'Gemini voice',pic=o.vpic||'AI pictures (free)',n0=sc.scenes.length;
+    try{const smp=(sc.title+' '+sc.scenes.map(s=>s.narration).join(' ')).slice(0,600);await document.fonts.load('700 30px "Hind Siliguri"',smp)}catch{}
+    /* 1 pictures */
+    let imgs=new Array(n0).fill(null),failed=0;
+    if(pic==='My pictures'){if(V.up.length)imgs=sc.scenes.map((_,i)=>V.up[i%V.up.length]);else notes.push('No pictures were added, so animated colour scenes were used.')}
+    else if(pic.startsWith('AI')){let k=0,dn=0;const [iw,ih]=VIMG[ratio],seed=Date.now()%9000;
+      const run=async()=>{while(k<n0){if(V.cancel)return;const i=k++,s=sc.scenes[i];imgs[i]=await vFetchImg((s.img||s.big||s.narration.slice(0,120))+', cinematic, detailed, no text, no watermark',iw,ih,seed+i*7,V);dn++;if(!imgs[i])failed++;vstat('Making pictures '+dn+' of '+n0+'…')}};
+      vstat('Making pictures 0 of '+n0+'…');await Promise.all([run(),run()]);if(V.cancel)throw new Error('Stopped');
+      if(failed)notes.push(failed+' picture'+(failed>1?'s':'')+' could not be made, so animated colour scenes were used there.')}
+    /* 2 voice and timing */
+    const LEAD=.4,TAIL=1.6,est=s=>Math.max(.6,vEst(s.narration,cjk)),durs=new Array(n0).fill(0);let voice=[];
+    const spread=(idx,total)=>{const w=idx.map(i=>est(sc.scenes[i])),sm=w.reduce((a,b)=>a+b,0);idx.forEach((i,k)=>{durs[i]=total*w[k]/sm})};
+    if(mode==='Gemini voice'){const lim=cjk?280:720,groups=[];let cur=[],len=0;sc.scenes.forEach((s,i)=>{const c=s.narration.length;if(cur.length&&len+c>lim){groups.push(cur);cur=[];len=0}cur.push(i);len+=c});if(cur.length)groups.push(cur);
+      let off=0;for(let g=0;g<groups.length;g++){vstat('Making the voice '+(g+1)+' of '+groups.length+'…');const text=groups[g].map(i=>sc.scenes[i].narration.trim()).join(' ');const r=await vTTS(text,o.vvn||'Charon',V,vstat);const buf=pcmBuf(ac,r.data,r.rate);voice.push({buf,off});off+=buf.duration;spread(groups[g],buf.duration);await vsleep(600)}}
+    else if(mode==='My audio file'){if(!V.aud)throw new Error('Choose your audio file first.');vstat('Reading your audio…');const buf=await ac.decodeAudioData(await V.aud.arrayBuffer());voice=[{buf,off:0}];spread(sc.scenes.map((_,i)=>i),buf.duration)}
+    else sc.scenes.forEach((s,i)=>{durs[i]=Math.max(3.5,est(s))});
+    if(V.cancel)throw new Error('Stopped');
+    let mus=null;if(V.mus){try{mus=await ac.decodeAudioData(await V.mus.arrayBuffer())}catch{notes.push('The music file could not be read, so it was skipped.')}}
+    const starts=[];let e=LEAD;for(let i=0;i<n0;i++){starts.push(e);e+=durs[i]}
+    let n=n0,total=e+TAIL;
+    if(total>P.max){const lim=P.max-TAIL;n=1;for(let i=1;i<n0;i++){if(starts[i]+durs[i]<=lim)n=i+1;else break}total=Math.min(P.max,starts[n-1]+durs[n-1]+TAIL);notes.push('Trimmed to the '+mmss(P.max)+' limit for '+ratio+' videos. '+(n0-n)+' scene'+(n0-n===1?'':'s')+' at the end were left out.')}
+    const scenes=sc.scenes.slice(0,n);
+    /* 3 canvas */
+    vstat('Preparing the video…');
+    const dark=(o.vthm||'Light')==='Dark',acc=VACC[o.vacc||'Rose'],hue=VHUE[o.vacc||'Rose'],full=(o.vlay||'Explainer card')==='Full screen',name=(o.vname||'').trim();
+    const bg=dark?'#0f1220':'#ffffff',ink=dark?'#ffffff':'#111111',mut=dark?'#9aa3c2':'#666666';
+    const [thr,bhr]=ratio==='9:16'?[.22,.17]:ratio==='16:9'?[.21,.14]:[.2,.15],TH=Math.round(H*thr),BH=Math.round(H*bhr);
+    const R=full?{x:0,y:0,w:W,h:H}:{x:0,y:TH,w:W,h:H-TH-BH},capBottom=full?H*(pt?(ratio==='1:1'?.88:.8):.92):H-BH-18*u;
+    const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.direction=rtl?'rtl':'ltr';return[c,g]};
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.direction=rtl?'rtl':'ltr';
+    const [under,ug]=mk(),[over,og]=mk(),[ctaC,cg]=mk();
+    if(!full){ug.fillStyle=bg;ug.fillRect(0,0,W,H);
+      const tf=vFit(ug,sc.title,sc.hl,W-56*u,TH-26*u,(pt?40:34)*u,pt?3:2,rtl);vDraw(ug,tf.ln,W/2,TH/2+3*u,tf.sz,ink,acc);
+      const cf=vFit(ug,sc.cta,sc.cta_hl,W-56*u,BH-(name?36:20)*u,(pt?36:30)*u,2,rtl);vDraw(ug,cf.ln,W/2,H-BH/2-(name?9*u:0),cf.sz,ink,acc);
+      if(name){ug.font=`600 ${20*u}px ${VFF}`;ug.fillStyle=mut;ug.textAlign='center';ug.textBaseline='middle';ug.fillText(name,W/2,H-15*u)}
+      ug.fillStyle=acc;ug.fillRect(0,TH-3*u,W,5*u);ug.fillRect(0,H-BH-2*u,W,4*u)}
+    else{ug.fillStyle='#000';ug.fillRect(0,0,W,H);
+      let g1=og.createLinearGradient(0,0,0,H*.3);g1.addColorStop(0,'rgba(0,0,0,.78)');g1.addColorStop(1,'rgba(0,0,0,0)');og.fillStyle=g1;og.fillRect(0,0,W,H*.3);
+      let g2=og.createLinearGradient(0,H*.55,0,H);g2.addColorStop(0,'rgba(0,0,0,0)');g2.addColorStop(1,'rgba(0,0,0,.7)');og.fillStyle=g2;og.fillRect(0,H*.55,W,H*.45);
+      const tf=vFit(og,sc.title,sc.hl,W-56*u,H*.17,(pt?38:32)*u,2,rtl);vDraw(og,tf.ln,W/2,H*.1,tf.sz,'#fff',acc);
+      cg.fillStyle='rgba(0,0,0,.72)';cg.fillRect(0,H-BH-10*u,W,BH+10*u);cg.fillStyle=acc;cg.fillRect(0,H-BH-10*u,W,4*u);
+      const cf=vFit(cg,sc.cta,sc.cta_hl,W-56*u,BH-(name?30:14)*u,(pt?34:28)*u,2,rtl);vDraw(cg,cf.ln,W/2,H-BH/2-(name?8*u:0),cf.sz,'#fff',acc);
+      if(name){cg.font=`600 ${20*u}px ${VFF}`;cg.fillStyle='#ddd';cg.textAlign='center';cg.textBaseline='middle';cg.fillText(name,W/2,H-14*u)}}
+    const capSz=(pt?30:28)*u;x.font=`700 ${capSz}px ${VFF}`;
+    const bigs=scenes.map(s=>{const t=s.big||(cjk?s.narration.slice(0,6):s.narration.split(/\s+/).slice(0,3).join(' '));return vFit(x,t,'',R.w*.84,R.h*.5,Math.min(R.w,R.h)*.15,3,rtl)});
+    const phr=[];x.font=`700 ${capSz}px ${VFF}`;
+    scenes.forEach((s,i)=>{const ps=vPhr(s.narration,cjk),ws=ps.map(p=>Math.max(2,p.length)),sm=ws.reduce((a,b)=>a+b,0);let t=starts[i];ps.forEach((p,k)=>{const d=durs[i]*ws[k]/sm;phr.push({t0:t,t1:t+d,lines:vLines(x,p,'',W*.9-capSz*.84,rtl).slice(0,3)});t+=d})});
+    const gfx=(i,t)=>{const h=(hue+i*47)%360,g=x.createLinearGradient(R.x,R.y,R.x+R.w,R.y+R.h);g.addColorStop(0,`hsl(${h},70%,${dark?20:40}%)`);g.addColorStop(1,`hsl(${(h+45)%360},75%,${dark?32:56}%)`);x.fillStyle=g;x.fillRect(R.x,R.y,R.w,R.h);
+      for(let k=0;k<6;k++){const cx=R.x+R.w*(.5+.42*Math.sin(t*.35+k*1.9+i)),cy=R.y+R.h*(.5+.42*Math.cos(t*.29+k*2.4)),r=Math.min(R.w,R.h)*(.1+.05*k);x.fillStyle='rgba(255,255,255,.08)';x.beginPath();x.arc(cx,cy,r,0,6.2832);x.fill()}
+      const b=bigs[i];if(b&&b.ln.length){const s=Math.min(1,Math.max(0,t-starts[i])/.5),ez=1+2.70158*Math.pow(s-1,3)+1.70158*Math.pow(s-1,2);x.save();x.translate(R.x+R.w/2,R.y+R.h/2);x.scale(Math.max(.01,ez),Math.max(.01,ez));x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=14*u;x.font=`700 ${b.sz}px ${VFF}`;vDraw(x,b.ln,0,0,b.sz,'#fff','#fff');x.restore()}};
+    const scene=(i,p,t,al)=>{x.globalAlpha=al;const im=imgs[i];if(im){const z=1.06+.08*(i%2?1-p:p),iw=im.width,ih=im.height,s=Math.max(R.w/iw,R.h/ih)*z,w=iw*s,h=ih*s;x.drawImage(im,R.x+(R.w-w)/2+(i%3-1)*(p-.5)*R.w*.04,R.y+(R.h-h)/2,w,h)}else gfx(i,t);x.globalAlpha=1};
+    const draw=t=>{x.globalAlpha=1;x.drawImage(under,0,0);let i=0;while(i<n-1&&t>=starts[i+1])i++;const tin=t-starts[i],p=Math.min(1,Math.max(0,tin/durs[i]));
+      x.save();x.beginPath();x.rect(R.x,R.y,R.w,R.h);x.clip();if(i>0&&tin<.5)scene(i-1,1,t,1);scene(i,p,t,i>0?Math.min(1,Math.max(0,tin/.5)):1);x.restore();
+      if(full){x.drawImage(over,0,0);const ca=Math.min(1,Math.max(0,(t-(total-4.5))/.6));if(ca>0){x.globalAlpha=ca;x.drawImage(ctaC,0,0);x.globalAlpha=1}}
+      x.font=`700 ${capSz}px ${VFF}`;for(const f of phr){if(t>=f.t0&&t<f.t1){vCap(x,f.lines,W/2,capBottom,capSz,Math.min(1,(t-f.t0)/.15+.001));break}}
+      x.fillStyle=dark?'#2a3150':'#d9d9de';x.fillRect(0,0,W,6*u);x.fillStyle=acc;x.fillRect(0,0,W*Math.min(1,t/total),6*u)};
+    draw(0);
+    /* 4 record */
+    const dest=ac.createMediaStreamDestination(),t0=ac.currentTime+.3;
+    voice.forEach(v=>{const s=ac.createBufferSource();s.buffer=v.buf;s.connect(dest);s.connect(ac.destination);s.start(t0+LEAD+v.off)});
+    if(mus){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mus;s.loop=true;g.gain.value=.12;s.connect(g);g.connect(dest);g.connect(ac.destination);s.start(t0)}
+    const cs=cv.captureStream(30),stream=new MediaStream([...cs.getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'],mt=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+    const rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:q?3500000:1800000,audioBitsPerSecond:128000},mt?{mimeType:mt}:{})),ch=[];rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)ch.push(ev.data)};const stopped=new Promise(r=>{rec.onstop=r});
+    vstat('Recording… 0:00 / '+mmss(total));rp();const lv=$('#vlive');if(lv&&T.vm===V){lv.innerHTML='';cv.style.cssText='max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:12px';lv.appendChild(cv)}
+    rec.start(1000);
+    await new Promise(res=>{let fin=false,last=0,lastS=-1;
+      const frame=()=>{if(fin)return;const nw=performance.now();if(last&&nw-last>1500)V.lost=true;last=nw;
+        if(V.cancel){fin=true;res();return}const t=Math.min(total,Math.max(0,ac.currentTime-t0));draw(t);
+        if(t-lastS>=.5){lastS=t;vstat('Recording… '+mmss(t)+' / '+mmss(total)+'. Keep this screen on.')}if(t>=total){fin=true;res()}};
+      const loop=()=>{if(fin)return;frame();if(!fin)requestAnimationFrame(loop)};requestAnimationFrame(loop);
+      const iv=setInterval(()=>{if(fin){clearInterval(iv);return}if(performance.now()-last>120)frame()},50)});
+    await vsleep(250);try{rec.stop()}catch{}await stopped;
+    if(V.cancel)throw new Error('Stopped');
+    if(V.lost)notes.push('The screen paused for a moment while recording, so part of the video may freeze. Next time keep the screen on and this page open.');
+    const ext=mt.includes('mp4')?'mp4':'webm';if(ext==='webm')notes.push('This browser saves WebM. YouTube and most apps accept it. Chrome on Android and desktop can also save MP4.');
+    const blob=new Blob(ch,{type:mt?mt.split(';')[0]:'video/webm'});
+    V.out={url:URL.createObjectURL(blob),name:`n-video-${ratio.replace(':','x')}-${Date.now()%100000}.${ext}`,dur:total,size:blob.size,notes};addLog('Made a video: '+(sc.title||'untitled').slice(0,40))}
+  catch(er){V.err=er.message==='Stopped'?'Stopped.':'Could not make the video. '+er.message}
+  finally{try{wl&&wl.release()}catch{}try{ac.close()}catch{}V.busy=false;rp()}}
+
+/* video maker events */
+$('#tool').addEventListener('click',e=>{const el=e.target.closest('[data-x]');if(!el||T.id!=='vmaker')return;const a=el.dataset.x,i=+el.dataset.i,V=vm();
+  if(a==='vmwrite')vmWrite();else if(a==='vmown')vmOwn();else if(a==='vmmake')vmMake();
+  else if(a==='vmstop'){V.cancel=true;V.stat='Stopping…';const s=$('#vstat');if(s)s.textContent=V.stat}
+  else if(a==='vmdel'){keep();vsync();V.sc.scenes.splice(i,1);paint()}
+  else if(a==='vmadd'){keep();vsync();V.sc.scenes.push({narration:'',big:'',img:''});paint()}
+  else if(a==='vmclr'){keep();vsync();V.up=[];paint()}
+  else if(a==='vmclrmus'){keep();vsync();V.mus=null;paint()}
+  else if(a==='vmcopy'||a==='vmnote'){vsync();const s=V.sc;if(!s)return;const t=s.title+'\n\n'+s.scenes.map((x,k)=>(k+1)+'. '+x.narration).join('\n\n')+'\n\n'+s.cta;
+    if(a==='vmcopy')navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));else{notes.unshift({t,at:Date.now()});store.set('notes',notes);toast('Saved to Notes')}}});
+$('#tool').addEventListener('change',async e=>{if(T.id!=='vmaker')return;const t=e.target,V=vm();
+  if(t.id==='vimgs'){const arr=[];for(const f of t.files){try{arr.push(await createImageBitmap(f))}catch{}}V.up=[...V.up,...arr].slice(0,60);keep();vsync();toast(arr.length+' picture'+(arr.length===1?'':'s')+' added');paint()}
+  else if(t.id==='vaud'){V.aud=t.files[0]||null;keep();vsync();paint()}
+  else if(t.id==='vmus'){V.mus=t.files[0]||null;keep();vsync();paint()}
+  else if(t.dataset&&['vratio','vpic','vvoice'].includes(t.dataset.k)){keep();vsync();paint()}});
+
 /* actions */
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
