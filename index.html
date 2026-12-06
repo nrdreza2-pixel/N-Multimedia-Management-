@@ -473,7 +473,7 @@ function vmScript(V){const s=V.sc;if(!s)return '';const o=T.opts||{},L=vlg(o);
 function vmView(){const o=T.opts=T.opts||{},V=vm(),P=vparams(o);o.vratio=P.ratio;o.vlen=P.len;
   if(V.busy)return `<div class="card"><h4 id="vstat">${esc(V.stat||'Working…')}</h4><div id="vlive"></div><button class="chip" data-x="vmstop">Stop</button><p class="mu" style="margin-top:10px">Keep this screen on and stay on this page while it works. Recording takes as long as the video itself.</p></div>`;
   const sel=(k,a,d)=>`<select class="topt" data-k="${k}">${a.map(z=>{const v=Array.isArray(z)?z[0]:z,l=Array.isArray(z)?z[1]:z;return `<option value="${esc(String(v))}" ${String(o[k]??d)===String(v)?'selected':''}>${esc(String(l))}</option>`}).join('')}</select>`;
-  const voice=o.vvoice||'Gemini voice',pic=o.vpic||'AI pictures (free)';
+  const voice=o.vvoice||'Gemini voice',pic=o.vpic||'Real photos (free)';
   return `<div class="card"><h4>1. Idea</h4><label class="mu">Category</label>${sel('vcat',VCAT,VCAT[0])}
   <label class="mu">Topic (leave empty and AI picks one), or paste your own narration</label><textarea id="tin" rows="4" placeholder="Why does space have a smell?" aria-label="Topic">${esc(T.inp||'')}</textarea>
   <label class="mu">Language of the video</label>${sel('vlang',VL.map((l,i)=>[i,l[0]+' · '+l[1]]),0)}
@@ -487,9 +487,9 @@ function vmView(){const o=T.opts=T.opts||{},V=vm(),P=vparams(o);o.vratio=P.ratio
   <label class="mu">Theme</label>${sel('vthm',['Light','Dark'],'Light')}
   <label class="mu">Colour</label>${sel('vacc',Object.keys(VACC),'Rose')}
   <label class="mu">Quality</label>${sel('vq',[['Standard','Standard (lighter file)'],['HD','HD (bigger file)']],'Standard')}
-  <label class="mu">Pictures</label>${sel('vpic',['AI pictures (free)','My pictures','No pictures (motion graphics)'],'AI pictures (free)')}
+  <label class="mu">Pictures</label>${sel('vpic',['Real photos (free)','My pictures','No pictures (motion graphics)'],'Real photos (free)')}
   ${pic==='My pictures'?`<input type="file" id="vimgs" accept="image/*" multiple><p class="mu">${V.up.length?V.up.length+' picture'+(V.up.length>1?'s':'')+' added, used in order and repeated if needed. ':'Pick the pictures for your scenes. '}${V.up.length?'<button class="chip" data-x="vmclr">Clear</button>':''}</p>`:''}
-  ${pic.startsWith('AI')?'<p class="mu">AI pictures come from a free service (pollinations.ai). It can be slow or busy, and any picture that fails becomes an animated colour scene.</p>':''}
+  ${pic.startsWith('Real')?'<p class="mu">Real photos come from Wikimedia Commons and Openverse (and Pexels if you add a key in Settings). A scene with no photo found becomes an animated colour scene.</p>':''}
   <label class="mu">Voice</label>${sel('vvoice',['Gemini voice','My audio file','No voice'],'Gemini voice')}
   ${voice==='Gemini voice'?`<label class="mu">Voice style</label>${sel('vvn',VOICES.map(([v,d])=>[v,v+' · '+d]),'Charon')}`:''}
   ${voice==='My audio file'?`<input type="file" id="vaud" accept="audio/*"><p class="mu">${V.aud?esc(V.aud.name):'Your own voice-over. The scenes are timed to it.'}</p>`:''}
@@ -507,18 +507,19 @@ async function vmWrite(){keep();vsync();const V=vm();if(V.busy)return;const o=T.
   const prompt=`Write a faceless explainer video script in ${L[1]}.
 Category: ${o.vcat||VCAT[0]}. Topic: ${topic}.
 Video: ${P.ratio} format, about ${P.len} seconds in total, exactly ${n} scenes, each scene spoken in about ${Math.round(per)} seconds (${words}).
-Return ONLY JSON shaped like {"title":"","hl":"","cta":"","cta_hl":"","scenes":[{"narration":"","big":"","img":""}]}.
+Return ONLY JSON shaped like {"title":"","hl":"","cta":"","cta_hl":"","scenes":[{"narration":"","big":"","img":"","q":""}]}.
 Rules:
 - title: a curious, click-worthy on-screen title in ${L[1]}, at most 8 words. hl: the 1-2 most important words, copied exactly from the title.
 - cta: a short call to action in ${L[1]} (like follow for more), at most 8 words. cta_hl: 1-2 words copied exactly from the cta.
 - Scene 1 is a strong hook. The last scene wraps up. Facts must be true. Do not invent numbers, quotes or names.
 - narration: natural spoken ${L[1]}, about ${words} per scene, no emojis, no stage directions, no scene numbers.
 - big: a 1-3 word keyword for the scene, in ${L[1]}.
-- img: a detailed English image prompt for the scene (subject, setting, light, style). No text, no logos, no real people.`;
+- img: a detailed English image prompt for the scene (subject, setting, light, style). No text, no logos, no real people.
+- q: 2-4 plain English words to search a REAL photo of this scene (concrete things, like "elephant herd savanna"). No abstract words.`;
   V.busy=true;V.err='';V.stat='Writing the script…';const rp=()=>{if(T.vm===V)paint()};rp();
   try{const txt=await gemini([{role:'user',parts:[{text:prompt}]}],'You output only valid JSON.',{generationConfig:{responseMimeType:'application/json',maxOutputTokens:16384,temperature:.8}});
     let j;try{j=JSON.parse(txt)}catch{const a=txt.indexOf('{'),b=txt.lastIndexOf('}');j=JSON.parse(txt.slice(a,b+1))}
-    const sc={title:String(j.title||'').trim(),hl:String(j.hl||'').trim(),cta:String(j.cta||L[4]).trim(),cta_hl:String(j.cta_hl||'').trim(),scenes:(j.scenes||[]).map(s=>({narration:String(s.narration||'').trim(),big:String(s.big||'').trim(),img:String(s.img||'').trim()})).filter(s=>s.narration).slice(0,n+6)};
+    const sc={title:String(j.title||'').trim(),hl:String(j.hl||'').trim(),cta:String(j.cta||L[4]).trim(),cta_hl:String(j.cta_hl||'').trim(),scenes:(j.scenes||[]).map(s=>({narration:String(s.narration||'').trim(),big:String(s.big||'').trim(),img:String(s.img||'').trim(),q:String(s.q||'').trim()})).filter(s=>s.narration).slice(0,n+6)};
     if(!sc.scenes.length)throw new Error('The AI did not return any scenes. Try again.');V.sc=sc;addLog('Video script: '+(sc.title||topic).slice(0,40))}
   catch(e){V.err=e.message==='NOKEY'?'No Gemini key yet. Open Settings and add a free key, then try again.':'Could not write the script. '+e.message}
   V.busy=false;rp()}
@@ -580,13 +581,13 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
   const notes=[];
   try{
     const ratio=P.ratio,q=o.vq==='HD'?2:0,W=VR[ratio][q],H=VR[ratio][q+1],u=Math.min(W,H)/540,pt=H>=W;
-    const mode=o.vvoice||'Gemini voice',pic=o.vpic||'AI pictures (free)',n0=sc.scenes.length;
+    const mode=o.vvoice||'Gemini voice',pic=o.vpic||'Real photos (free)',n0=sc.scenes.length;
     try{const smp=(sc.title+' '+sc.scenes.map(s=>s.narration).join(' ')).slice(0,600);await document.fonts.load('700 30px "Hind Siliguri"',smp)}catch{}
     /* 1 pictures */
     let imgs=new Array(n0).fill(null),failed=0;
     if(pic==='My pictures'){if(V.up.length)imgs=sc.scenes.map((_,i)=>V.up[i%V.up.length]);else notes.push('No pictures were added, so animated colour scenes were used.')}
-    else if(pic.startsWith('AI')){let k=0,dn=0;const [iw,ih]=VIMG[ratio],seed=Date.now()%9000;
-      const run=async()=>{while(k<n0){if(V.cancel)return;const i=k++,s=sc.scenes[i];imgs[i]=await vFetchImg((s.img||s.big||s.narration.slice(0,120))+', cinematic, detailed, no text, no watermark',iw,ih,seed+i*7,V);dn++;if(!imgs[i])failed++;vstat('Making pictures '+dn+' of '+n0+'…')}};
+    else if(pic.startsWith('Real')){let k=0,dn=0;const [iw,ih]=VIMG[ratio],seed=Date.now()%9000;
+      const run=async()=>{while(k<n0){if(V.cancel)return;const i=k++,s=sc.scenes[i];imgs[i]=await vPhoto(s,iw,ih,V);dn++;if(!imgs[i])failed++;vstat('Making pictures '+dn+' of '+n0+'…')}};
       vstat('Making pictures 0 of '+n0+'…');await Promise.all([run(),run()]);if(V.cancel)throw new Error('Stopped');
       if(failed)notes.push(failed+' picture'+(failed>1?'s':'')+' could not be made, so animated colour scenes were used there.')}
     /* 2 voice and timing */
@@ -637,6 +638,9 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
       x.font=`700 ${capSz}px ${VFF}`;for(const f of phr){if(t>=f.t0&&t<f.t1){vCap(x,f.lines,W/2,capBottom,capSz,Math.min(1,(t-f.t0)/.15+.001));break}}
       x.fillStyle=dark?'#2a3150':'#d9d9de';x.fillRect(0,0,W,6*u);x.fillStyle=acc;x.fillRect(0,0,W*Math.min(1,t/total),6*u)};
     draw(0);
+    let fast=null;try{fast=await vFast({cv,draw,total,W,H,q,V,vstat,voice,mus,LEAD})}catch(er){if(er.message==='Stopped')throw er;notes.push('Fast export did not work here ('+er.message+'), so live recording was used.')}
+    if(fast){V.out={url:URL.createObjectURL(fast),name:`n-video-${ratio.replace(':','x')}-${Date.now()%100000}.mp4`,dur:total,size:fast.size,notes};addLog('Made a video: '+(sc.title||'untitled').slice(0,40));return}
+    notes.push('Live recording was used. Some players show a wrong length for this file.');
     /* 4 record */
     const dest=ac.createMediaStreamDestination(),t0=ac.currentTime+.3;
     voice.forEach(v=>{const s=ac.createBufferSource();s.buffer=v.buf;s.connect(dest);s.connect(ac.destination);s.start(t0+LEAD+v.off)});
@@ -697,8 +701,142 @@ document.addEventListener('click',e=>{
 });
 $('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();send()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.getAttribute?.('role')==='button')e.target.click()});
+
+/* ===== v2: all-model Gemini pool, real photos, fast MP4 export, premium Voice Maker ===== */
+const GB='https://generativelanguage.googleapis.com/v1beta',TODAY=()=>new Date().toISOString().slice(0,10);
+const mlabel=n=>n.replace(/-/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/\bB\b/,'b');
+const mstat=m=>m.s==='no'?'No access':m.s==='err'?'Error':(m.cd>Date.now()||m.s==='lim')?'Limit':(m.d===TODAY()&&m.u)?m.u+' today':m.s==='ok'?'Ready':'Not checked';
+function gmSet(k,n,fn){const g=store.get('gm',{}),m=(g[k]||[]).find(x=>x.n===n);if(!m)return;fn(m);store.set('gm',g)}
+async function listM(k){const r=await fetch(GB+'/models?pageSize=200',{headers:{'x-goog-api-key':k}});if(!r.ok)throw new Error(r.status+' '+((await r.json().catch(()=>({}))).error?.message||'bad key'));
+  const a=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
+  return{t:a.filter(n=>/gemini|gemma/.test(n)&&!/tts|image|embed|live|audio|aqa|imagen|veo|robot|computer|learnlm/.test(n)),s:a.filter(n=>/tts/.test(n))}}
+async function chkKey(k){if(!k)return;S.chk=k;render();let L;
+  try{L=await listM(k)}catch(e){toast('Could not read models: '+e.message);S.chk=null;render();return}
+  const old=(store.get('gm',{})[k]||[]),gt=store.get('gt',{});gt[k]=L.s;store.set('gt',gt);
+  let g=store.get('gm',{});g[k]=L.t.map(n=>old.find(x=>x.n===n)||{n,s:'?',u:0,d:''});store.set('gm',g);render();
+  for(const n of L.t){const r=await fetch(`${GB}/models/${encodeURIComponent(n)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:'Hi'}]}],generationConfig:{maxOutputTokens:8}})}).catch(()=>null);
+    gmSet(k,n,m=>{m.s=!r?'err':r.ok?'ok':r.status===429?'lim':'no';m.cd=0});render()}
+  S.chk=null;render();toast('Models checked')}
+async function gemini(contents,sys,extra){
+  contents=contents||hist.slice(-20).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}));sys=sys||SYS;
+  const keys=store.get('keys',[]);if(!keys.length)throw new Error('NOKEY');
+  const gm=store.get('gm',{}),now=Date.now(),td=TODAY(),pref=store.get('model','gemini-3.5-flash-lite'),json=!!(extra&&extra.generationConfig&&extra.generationConfig.responseMimeType);let c=[];
+  keys.forEach(k=>(gm[k]||[]).filter(m=>m.s!=='no'&&!(m.cd>now)&&!(json&&/gemma/.test(m.n))).forEach(m=>c.push({k,n:m.n,u:m.d===td?m.u:0})));
+  if(!c.length)keys.forEach(k=>c.push({k,n:pref,u:0}));
+  c.sort((a,b)=>a.u-b.u||(b.n===pref)-(a.n===pref));let last='';
+  for(const x of c.slice(0,14)){
+    const r=await fetch(`${GB}/models/${encodeURIComponent(x.n)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':x.k},body:JSON.stringify(Object.assign({systemInstruction:{parts:[{text:sys}]},contents},extra||{}))}).catch(()=>null);
+    if(!r){last='Network error';continue}
+    if(r.ok){const j=await r.json();gmSet(x.k,x.n,m=>{m.s='ok';m.u=(m.d===td?m.u:0)+1;m.d=td;m.cd=0});return(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('')||'(Empty reply, try rephrasing.)'}
+    const e=await r.json().catch(()=>({}));last=r.status+': '+(e.error?.message||'request failed');
+    if(r.status===429)gmSet(x.k,x.n,m=>{m.cd=Date.now()+(/per ?day|daily/i.test(last)?216e5:6e4)});else if(r.status===403||r.status===404)gmSet(x.k,x.n,m=>{m.s='no'})}
+  throw new Error(last||'No model answered')}
+async function gtts(text,vn){const keys=store.get('keys',[]);if(!keys.length)throw new Error('No Gemini key yet. Open Settings and add a free key.');
+  const gt=store.get('gt',{}),base=store.get('tts','gemini-3.8-flash-lite-tts'),L=[];keys.forEach(k=>[base,...(gt[k]||[]).filter(n=>n!==base)].forEach(n=>L.push([k,n])));let last='';
+  for(const[k,n]of L.slice(0,12)){for(const vc of[{prebuiltVoiceConfig:{voiceName:vn}},{voice:vn}]){
+    const r=await fetch(`${GB}/models/${encodeURIComponent(n)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:vc}}})}).catch(()=>null);
+    if(!r){last='Network error';break}
+    if(r.ok){const j=await r.json(),p=(j.candidates?.[0]?.content?.parts||[]).find(z=>z.inlineData);if(p){const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');return{data:p.inlineData.data,rate:m?+m[1]:24000}}last='No audio came back.';break}
+    const e=await r.json().catch(()=>({}));last=r.status+': '+(e.error?.message||'request failed');if(r.status!==400)break}}
+  throw new Error(last||'voice failed')}
+async function vTTS(text,vn,V,vstat){for(let a=0;a<3;a++){if(V.cancel)throw new Error('Stopped');try{return await gtts(text,vn)}catch(e){if(a===2)throw e;await vWait(15,V,'Voice limit reached, waiting',vstat)}}}
+function settings(){const keys=store.get('keys',[]),gm=store.get('gm',{}),F=(id,l,v,t)=>`<label class="mu">${l}</label><input id="${id}" type="${t||'password'}" value="${esc(v)}" autocomplete="off">`;
+  return `<div class="top"><h1>Settings</h1></div>
+  <div class="card"><h4>Gemini API keys</h4><p>Free key from Google AI Studio. Keys stay in this browser only. When you add a key, every Gemini model it can use is listed below, and the app uses all of them together. If one model or key hits its limit, the next one takes over.</p>
+   <input id="newkey" type="password" placeholder="Paste Gemini API key" autocomplete="off"><button class="btn" data-act="addKey">Add key</button>
+   <p style="margin:10px 0 0"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--blue)">Get a free key ↗</a></p></div>
+  ${keys.map((k,i)=>{const ms=gm[k]||[];return `<div class="card"><h4>Key ${i+1} · …${esc(k.slice(-4))}</h4><p>${ms.length?ms.length+' models':'No models checked yet'}</p>${ms.map(m=>`<div class="key"><span style="color:${m.s==='ok'&&!(m.cd>Date.now())?'#16a34a':m.s==='no'||m.s==='err'?'#d33':'#f59e0b'}">●</span><span>${esc(mlabel(m.n))}</span><span style="margin-left:auto;color:var(--mut)">${mstat(m)}</span></div>`).join('')}<div style="margin-top:10px"><button class="chip" data-act="chkKey" data-id="${i}">${S.chk===k?'Checking…':'Check models'}</button> <button class="chip" data-act="delKey" data-id="${i}">Remove</button></div></div>`}).join('')}
+  <div class="card"><h4>AI model</h4><input id="model" value="${esc(store.get('model','gemini-3.5-flash-lite'))}" aria-label="Model name"><p>Used first when no model list is available yet.</p></div>
+  <div class="card"><h4>Voice model</h4><input id="tts" value="${esc(store.get('tts','gemini-3.8-flash-lite-tts'))}" aria-label="Voice model name"><p>Gemini voice model. Other voice models found on your key are used as backups.</p></div>
+  <div class="card"><h4>Real photos (optional)</h4><p>Wikimedia and Openverse work without a key. A free Pexels key gives better photos.</p>${F('pex','Pexels API key',store.get('pex',''))}</div>
+  <div class="card"><h4>Voice cloning (ElevenLabs)</h4><p>Gemini cannot copy a voice. Cloning uses your own ElevenLabs account (instant cloning needs a paid plan).</p>${F('elk','ElevenLabs API key',store.get('elk',''))}${F('elm','Voice model',store.get('elm','eleven_v3'),'text')}</div>
+  <div class="card"><h4>Theme</h4><select id="theme" aria-label="Theme">${['auto','light','dark'].map(t=>`<option ${store.get('theme','auto')===t?'selected':''}>${t}</option>`).join('')}</select></div>`}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='addKey'){const v=($('#newkey')||{value:''}).value.trim();if(v.length>=20)setTimeout(()=>chkKey(v),60)}else if(a==='chkKey')chkKey(store.get('keys',[])[+el.dataset.id])},true);
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='pex'||t.id==='elk'||t.id==='elm')store.set(t.id,t.value.trim())});
+/* real photos */
+const VUSED=new Set();
+async function vPhoto(s,iw,ih,V){const q=(s.q||s.big||s.img||'').replace(/[^\w\s-]/g,' ').trim().split(/\s+/).slice(0,5).join(' ');if(!q)return null;if(VUSED.size>400)VUSED.clear();
+  const tall=ih>iw,land=iw>ih,js=async(u,h)=>{try{const r=await fetch(u,h?{headers:h}:undefined);return r.ok?await r.json():null}catch{return null}},
+  bm=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const r=await fetch(u,{signal:c.signal});return r.ok?await createImageBitmap(await r.blob()):null}catch{return null}finally{clearTimeout(t)}},F=[],pk=store.get('pex','');
+  if(pk)F.push(async()=>((await js(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=10&orientation=${tall?'portrait':land?'landscape':'square'}`,{Authorization:pk}))?.photos||[]).map(p=>p.src.large));
+  F.push(async()=>Object.values((await js(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q+' filetype:bitmap')}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=${Math.max(iw,ih)}&format=json&origin=*`))?.query?.pages||{}).map(p=>p.imageinfo?.[0]).filter(i=>i&&/jpeg|png/.test(i.mime)&&i.width>=700&&i.height>=500).sort((a,b)=>((a.width>a.height)!==land)-((b.width>b.height)!==land)).map(i=>i.thumburl||i.url));
+  F.push(async()=>((await js(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=10&aspect_ratio=${tall?'tall':land?'wide':'square'}`))?.results||[]).map(r=>r.thumbnail||r.url));
+  for(const f of F){if(V.cancel)return null;let l=[];try{l=(await f()).filter(u=>!VUSED.has(u))}catch{}for(const u of l.slice(0,4)){const b=await bm(u);if(b&&b.width>=400){VUSED.add(u);return b}}}return null}
+/* fast MP4: frames are drawn and encoded as quickly as the phone allows, with a proper duration */
+function vMux(W,H,avcC,vs,kf,asc,au,SR){
+  const u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],cc=s=>[...s].map(c=>c.charCodeAt(0)),z=n=>new Array(n).fill(0),
+  bx=(t,...c)=>{const b=c.flat(9);return[...u32(b.length+8),...cc(t),...b]},fb=(t,f,...c)=>bx(t,u32(f),...c),
+  mat=[65536,0,0,0,65536,0,0,0,1073741824].flatMap(u32),sum=a=>a.reduce((s,b)=>s+b.length,0),
+  vn=vs.length,an=au.length,vb=sum(vs),ab=sum(au),vd=vn*1000,ad=an*1024,md=Math.round(Math.max(vn/30,ad/SR)*1000),
+  dsi=[5,asc.length,...asc],dc=[4,13+dsi.length,64,21,0,0,0,...u32(0),...u32(96000),...dsi],eb=[...u16(0),0,...dc,6,1,2],es=[3,eb.length,...eb],
+  trk=(id,v,dur,ts,sd,cnt,dl,sz,off,ks)=>bx('trak',fb('tkhd',7,u32(0),u32(0),u32(id),u32(0),u32(Math.round(dur/ts*1000)),z(8),u16(0),u16(0),u16(v?0:256),u16(0),mat,u32(v?W*65536:0),u32(v?H*65536:0)),
+    bx('mdia',fb('mdhd',0,u32(0),u32(0),u32(ts),u32(dur),u16(0x55c4),u16(0)),fb('hdlr',0,u32(0),cc(v?'vide':'soun'),z(12),cc('H'),0),
+    bx('minf',v?fb('vmhd',1,z(8)):fb('smhd',0,z(4)),bx('dinf',fb('dref',0,u32(1),fb('url ',1))),
+    bx('stbl',sd,fb('stts',0,u32(1),u32(cnt),u32(dl)),ks?fb('stss',0,u32(ks.length),ks.flatMap(u32)):[],fb('stsc',0,u32(1),u32(1),u32(cnt),u32(1)),fb('stsz',0,u32(0),u32(cnt),sz.flatMap(u32)),fb('stco',0,u32(1),u32(off)))))),
+  sdv=fb('stsd',0,u32(1),bx('avc1',z(6),u16(1),z(16),u16(W),u16(H),u32(4718592),u32(4718592),u32(0),u16(1),z(32),u16(24),u16(65535),bx('avcC',Array.from(avcC)))),
+  sda=fb('stsd',0,u32(1),bx('mp4a',z(6),u16(1),z(8),u16(1),u16(16),u16(0),u16(0),u32(SR*65536),fb('esds',0,es))),
+  moov=(a,b)=>bx('moov',fb('mvhd',0,u32(0),u32(0),u32(1000),u32(md),u32(65536),u16(256),z(10),mat,z(24),u32(3)),trk(1,1,vd,30000,sdv,vn,1000,vs.map(x=>x.length),a,kf),trk(2,0,ad,SR,sda,an,1024,au.map(x=>x.length),b,null)),
+  ft=bx('ftyp',cc('isom'),u32(512),cc('isom'),cc('iso2'),cc('avc1'),cc('mp41')),o1=ft.length+moov(0,0).length+8;
+  return new Blob([new Uint8Array(ft),new Uint8Array(moov(o1,o1+vb)),new Uint8Array([...u32(8+vb+ab),...cc('mdat')]),...vs,...au],{type:'video/mp4'})}
+async function vFast(o){const{cv,draw,total,W,H,q,V,vstat,voice,mus,LEAD}=o;
+  if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData&&window.OfflineAudioContext))return null;
+  const SR=48000,fps=30,N=Math.ceil(total*fps),vc={codec:'avc1.42001F',width:W,height:H,bitrate:q?4e6:2.5e6,framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac2={codec:'mp4a.40.2',sampleRate:SR,numberOfChannels:1,bitrate:96000};
+  const s1=await VideoEncoder.isConfigSupported(vc).catch(()=>({})),s2=await AudioEncoder.isConfigSupported(ac2).catch(()=>({}));if(!s1.supported||!s2.supported)return null;
+  let err=null;const D=d=>d?(d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength)):null;
+  const lv=$('#vlive');if(lv){lv.innerHTML='';cv.style.cssText='max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:12px';lv.appendChild(cv)}
+  vstat('Mixing the sound…');const oc=new OfflineAudioContext(1,Math.ceil(total*SR),SR);
+  voice.forEach(v=>{const s=oc.createBufferSource();s.buffer=v.buf;s.connect(oc.destination);s.start(LEAD+v.off)});
+  if(mus){const s=oc.createBufferSource(),g=oc.createGain();s.buffer=mus;s.loop=true;g.gain.value=.12;s.connect(g);g.connect(oc.destination);s.start(0)}
+  const pcm=(await oc.startRendering()).getChannelData(0),au=[];let asc=new Uint8Array([0x11,0x88]);
+  const ae=new AudioEncoder({output:(c,m)=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);au.push(b);const d=D(m&&m.decoderConfig&&m.decoderConfig.description);if(d&&d.length)asc=d},error:e=>{err=e}});ae.configure(ac2);
+  for(let i=0;i<pcm.length;i+=4800){const n=Math.min(4800,pcm.length-i);ae.encode(new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:n,numberOfChannels:1,timestamp:Math.round(i/SR*1e6),data:pcm.slice(i,i+n)}))}
+  await ae.flush();if(err)throw err;
+  const vs=[],kf=[];let avcC=null;const ve=new VideoEncoder({output:(c,m)=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);vs.push(b);if(c.type==='key')kf.push(vs.length);const d=D(m&&m.decoderConfig&&m.decoderConfig.description);if(d&&d.length)avcC=d},error:e=>{err=e}});ve.configure(vc);
+  for(let i=0;i<N;i++){if(V.cancel)throw new Error('Stopped');if(err)throw err;draw(Math.min(total,i/fps));const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(f,{keyFrame:i%60===0});f.close();while(ve.encodeQueueSize>6)await vsleep(4);if(i%10===0){vstat('Making the video… '+Math.round(i/N*100)+'%');await vsleep(0)}}
+  await ve.flush();if(err)throw err;if(!avcC||!vs.length)throw new Error('no video data');return vMux(W,H,avcC,vs,kf,asc,au,SR)}
+/* Voice Maker: any language, any age, male or female, and your own cloned voice */
+const VG30=['Zephyr','Puck','Charon','Kore','Fenrir','Leda','Orus','Aoede','Callirrhoe','Autonoe','Enceladus','Iapetus','Umbriel','Algieba','Despina','Erinome','Algenib','Rasalgethi','Laomedeia','Achernar','Alnilam','Schedar','Gacrux','Pulcherrima','Achird','Zubenelgenubi','Vindemiatrix','Sadachbia','Sadaltager','Sulafat'];
+const VAGE=[['Child (about 8)','a little boy of about 8','a little girl of about 8','Puck','Leda'],['Teen (about 16)','a teenage boy','a teenage girl','Sadachbia','Laomedeia'],['Young adult (20s)','a young man','a young woman','Orus','Zephyr'],['Adult (30s)','a man in his thirties','a woman in her thirties','Charon','Kore'],['Middle aged (50s)','a middle aged man','a middle aged woman','Alnilam','Sulafat'],['Elderly (70+)','an elderly man','an elderly woman','Algenib','Gacrux']];
+const VTONE=['Natural','Cheerful','Calm and warm','Serious','Storyteller','News reader','Excited'],VSPD=['Normal','Slow','Fast'];
+function voiceView(){const o=T.opts=T.opts||{},cl=(o.veng||'').startsWith('My'),cv=store.get('cvoices',[]),
+  sl=(k,a,d)=>`<select class="topt" data-k="${k}">${a.map(z=>{const v=Array.isArray(z)?z[0]:z,l=Array.isArray(z)?z[1]:z;return `<option value="${esc(String(v))}" ${String(o[k]??d)===String(v)?'selected':''}>${esc(String(l))}</option>`}).join('')}</select>`;
+  return `<div class="card"><textarea id="vin" rows="5" placeholder="Text to speak (any language)" aria-label="Text to speak">${esc(T.vtxt||'')}</textarea>
+  <label class="mu">Translate to</label>${sl('vtr',[['','Keep my text as it is'],...VL.map((l,i)=>[i,l[0]+' · '+l[1]])],'')}
+  <label class="mu">Voice type</label>${sl('veng',['Gemini voices (free)','My cloned voice (ElevenLabs)'],'Gemini voices (free)')}
+  ${cl?`<label class="mu">My cloned voice</label>${cv.length?sl('vcv',cv.map(v=>[v.id,v.name]),cv[0].id)+' <button class="chip" data-x="vdelv">Delete this voice</button>':'<p class="mu">No cloned voice yet. Add a sample below.</p>'}`:
+  `<label class="mu">Gender</label>${sl('vgen',['Female','Male'],'Female')}<label class="mu">Age</label>${sl('vage',VAGE.map((a,i)=>[i,a[0]]),3)}<label class="mu">Tone</label>${sl('vtone',VTONE,'Natural')}<label class="mu">Speed</label>${sl('vspd',VSPD,'Normal')}<label class="mu">Exact voice (optional)</label>${sl('vsel',['Auto',...VG30],'Auto')}`}
+  <button class="btn" data-x="speak">${T.busy?'Working…':'Make voice'}</button></div>
+  ${cl?`<div class="card"><h4>Clone a voice</h4><p>Record yourself or add a clean sample (1 to 3 minutes, one speaker, no music). You need an ElevenLabs key in Settings.</p><input id="vcn" placeholder="Name of this voice" value="My voice"><input type="file" id="vfile" accept="audio/*">${T.vfile?`<p class="mu">Ready: ${esc(T.vfile.name)}</p>`:''}<button class="chip" data-x="vrec">${T.rec?'⏹ Stop recording':'🎤 Record my voice'}</button>
+  <label class="mu" style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="vcons" style="width:auto;margin:3px 0 0"> <span>This is my own voice, or the owner gave me permission to clone it.</span></label><button class="btn" data-x="vclone" style="margin-top:8px">Clone this voice</button></div>`:''}
+  ${T.vout?`<div class="card"><h4>Translated text</h4><p style="white-space:pre-wrap;color:var(--ink)">${esc(T.vout)}</p></div>`:''}
+  ${T.audio?`<div class="card"><audio controls src="${T.audio}" style="width:100%"></audio><p><a class="btn" download="voice.${T.aext||'wav'}" href="${T.audio}">Download</a></p></div>`:''}${T.err?`<div class="card out">${esc(T.err)}</div>`:''}`}
+async function speak(){keep();const o=T.opts=T.opts||{},t0=(T.vtxt||'').trim();if(!t0||T.busy)return;T.busy=true;T.err='';T.vout='';paint();
+  try{let t=t0;if(o.vtr!==undefined&&o.vtr!==''&&VL[+o.vtr]){t=(await gemini([{role:'user',parts:[{text:`Translate into ${VL[+o.vtr][1]}. Keep the meaning, tone and names. Return only the translation.\n\n${t0}`}]}],'You are a professional translator.')).trim();T.vout=t}
+    if((o.veng||'').startsWith('My')){const id=o.vcv||(store.get('cvoices',[])[0]||{}).id,key=store.get('elk','');if(!id)throw new Error('Clone a voice first.');if(!key)throw new Error('Add your ElevenLabs key in Settings.');
+      let r;for(const m of[store.get('elm','eleven_v3'),'eleven_multilingual_v2']){r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text:t,model_id:m})});if(r.ok)break}
+      if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(r.status+': '+(e.detail?.message||e.detail||'request failed'))}
+      T.audio=URL.createObjectURL(await r.blob());T.aext='mp3'}
+    else{const f=o.vgen==='Male'?0:1,A=VAGE[+(o.vage??3)]||VAGE[3],vn=o.vsel&&o.vsel!=='Auto'?o.vsel:A[3+(f?1:0)],tone=o.vtone&&o.vtone!=='Natural'?', in a '+o.vtone.toLowerCase()+' tone':'',sp=o.vspd==='Slow'?', slowly':o.vspd==='Fast'?', quickly':'';
+      const r=await gtts(`Say in the voice of ${A[1+f]}${tone}${sp}: ${t}`,vn);T.audio=wav(r.data,r.rate);T.aext='wav'}
+    addLog('Made a voice: '+t.slice(0,40))}
+  catch(e){T.err='Could not make the voice. '+e.message}T.busy=false;paint()}
+async function vClone(){const key=store.get('elk','');if(!key){toast('Add your ElevenLabs key in Settings first');return}const f=T.vfile,nm=($('#vcn')||{}).value||'My voice';
+  if(!f){toast('Add or record a voice sample first');return}if(!$('#vcons').checked){toast('Please confirm you have permission for this voice');return}
+  T.busy=true;T.err='';paint();
+  try{const fd=new FormData();fd.append('name',nm);fd.append('files',f,f.name||'sample.webm');fd.append('remove_background_noise','true');const r=await fetch('https://api.elevenlabs.io/v1/voices/add',{method:'POST',headers:{'xi-api-key':key},body:fd}),j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(r.status+': '+(j.detail?.message||j.detail||'failed'));const v=store.get('cvoices',[]);v.unshift({id:j.voice_id,name:nm});store.set('cvoices',v);T.opts.vcv=j.voice_id;toast('Voice cloned')}
+  catch(e){T.err='Could not clone the voice. '+e.message}T.busy=false;paint()}
+async function vRec(){if(T.rec){T.rec.stop();return}
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),ch=[],m=new MediaRecorder(s);T.rec=m;m.ondataavailable=e=>ch.push(e.data);
+    m.onstop=()=>{s.getTracks().forEach(x=>x.stop());T.vfile=new File([new Blob(ch,{type:m.mimeType})],'my-voice.'+(/mp4/.test(m.mimeType)?'m4a':'webm'),{type:m.mimeType});T.rec=null;paint()};m.start();paint()}catch{toast('Microphone not allowed')}}
+$('#tool').addEventListener('click',e=>{const el=e.target.closest('[data-x]');if(!el||T.id!=='voice')return;const a=el.dataset.x;
+  if(a==='vclone')vClone();else if(a==='vrec'){keep();vRec()}
+  else if(a==='vdelv'){keep();const id=T.opts.vcv||(store.get('cvoices',[])[0]||{}).id,key=store.get('elk','');if(!id||!confirm('Delete this cloned voice?'))return;
+    fetch('https://api.elevenlabs.io/v1/voices/'+id,{method:'DELETE',headers:{'xi-api-key':key}}).catch(()=>{});store.set('cvoices',store.get('cvoices',[]).filter(v=>v.id!==id));T.opts.vcv='';paint()}});
+$('#tool').addEventListener('change',e=>{if(T.id!=='voice')return;const t=e.target;if(t.id==='vfile'){keep();T.vfile=t.files[0]||null;paint()}else if(t.dataset&&t.dataset.k==='veng'){keep();paint()}});
 applyTheme();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
-</html>
+  </html>
