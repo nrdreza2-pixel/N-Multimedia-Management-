@@ -292,7 +292,7 @@ async function speak(){keep();const t=(T.vtxt||'').trim();if(!t||T.busy)return;T
     if(last)throw new Error(last)}
   catch(e){T.err='Could not make the voice. '+e.message}
   T.busy=false;paint()}
-function imgView(){T.opts=T.opts||{};return `<div class="card"><textarea id="iin" rows="3" placeholder="Describe the picture (English works best)" aria-label="Picture description">${esc(T.ip||'')}</textarea><label class="mu">Size</label><select class="topt" data-k="isize">${['Vertical','Horizontal','Square'].map(x=>`<option ${T.opts.isize===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn" data-x="mkimg">Create image</button><p class="mu">Uses a free image service (pollinations.ai). It can be slow or busy at times.</p></div>${T.iurl?`<div class="card"><img src="${T.iurl}" alt="Generated image" style="width:100%;border-radius:14px"><p><a class="btn" href="${T.iurl}" target="_blank" rel="noopener">Open full image</a></p></div>`:''}`}
+function imgView(){T.opts=T.opts||{};return `<div class="card"><textarea id="iin" rows="3" placeholder="Describe the picture (English works best)" aria-label="Picture description">${esc(T.ip||'')}</textarea><label class="mu">Size</label><select class="topt" data-k="isize">${['Vertical','Horizontal','Square'].map(x=>`<option ${T.opts.isize===x?'selected':''}>${x}</option>`).join('')}</select><label class="mu">Image maker</label><select class="topt" data-k="ieng">${['Nano Banana 2 (Gemini)','Free service (pollinations)'].map(x=>`<option ${(T.opts.ieng||'Nano Banana 2 (Gemini)')===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn" data-x="mkimg">${T.busy?'Working…':'Create image'}</button><p class="mu">${esc(T.inote||'Nano Banana 2 needs a Gemini key with billing turned on. If it cannot answer, the free service is used instead.')}</p></div>${T.iurl?`<div class="card"><img src="${T.iurl}" alt="Generated image" style="width:100%;border-radius:14px"><p><a class="btn" href="${T.iurl}" target="_blank" rel="noopener">Open full image</a></p></div>`:''}`}
 function fileView(){return `<div class="card"><h4>Your data</h4><p>${tasks.length} tasks, ${notes.length} notes and ${hist.length} chat messages are saved in this browser. Gemini keys are never included in a backup.</p><button class="btn" data-x="export">Download backup</button></div><div class="card"><h4>Restore a backup</h4><p>Choose a backup file you downloaded before.</p><input type="file" id="rfile" accept="application/json"></div>`}
 $('#tool').addEventListener('change',e=>{if(e.target.id==='nfile'){T.nfile=e.target.files[0];return}if(e.target.id==='vfile'||e.target.id==='pfile'){fileIn(e.target);return}if(e.target.id!=='rfile'||!e.target.files[0])return;const f=new FileReader();f.onload=()=>{try{const o=JSON.parse(f.result);['fav','chat','log','tasks','notes','model','tts','theme'].forEach(k=>{if(k in o)store.set(k,o[k])});toast('Restored. Reloading…');setTimeout(()=>location.reload(),900)}catch{toast('That file could not be read')}};f.readAsText(e.target.files[0])});
 $('#tool').addEventListener('click',e=>{
@@ -361,30 +361,35 @@ function shortsView(){keep();const tk=T.id==='tiktok',o=T.opts=T.opts||{},S=T.sh
   return `${tk?`<div class="seg">${['Grow','Earn'].map(m=>`<button class="${(o.mode||'Grow')===m?'on':''}" data-x="shmode" data-m="${m}">${m}</button>`).join('')}</div><p class="mu">${earn?'TikTok only pays for videos over one minute, so every short runs past 60 seconds.':'Short, fast clips that make people stop scrolling.'}</p>`:''}
   <div class="card"><h4>1. Your long video</h4><input type="file" id="vfile" accept="video/*"><p class="mu">${S.name?esc(S.name)+(S.dur?' · '+S.dur+' sec':''):'MP4 or MOV from your phone. It never leaves your device.'}</p>
   <h4>2. Your shorts</h4><label class="mu">How many</label>${sel('count',Array.from({length:maxn},(_,i)=>i+1),n)}<label class="mu">Length of each (sec)</label>${sel('len',lens,len)}
-  <label class="mu">Where each short starts (seconds)</label>${Array.from({length:n},(_,i)=>`<input class="tval" data-k="s${i}" type="number" min="0" value="${o['s'+i]??Math.round(i*Math.max(0,(S.dur||0)-len)/Math.max(1,n-1))}">`).join('')}
+  <label class="mu">How to choose the parts</label>${sel('pick',['AI finds the best close-ups','I choose the start times'],'AI finds the best close-ups')}<label class="mu">Start times (used only when you choose them yourself)</label>${Array.from({length:n},(_,i)=>`<input class="tval" data-k="s${i}" type="number" min="0" value="${o['s'+i]??Math.round(i*Math.max(0,(S.dur||0)-len)/Math.max(1,n-1))}">`).join('')}
   <h4>3. Look</h4><label class="mu">Hook text (top)</label><input class="tval" data-k="hook" placeholder="THIS VOLCANO ERUPTS EVERY DAY" value="${esc(o.hook||'')}"><label class="mu">Video in the frame</label>${sel('frame',['Fill the screen','Show all, blurred sides'],'Fill the screen')}
   <label class="mu">Name at the bottom</label><input class="tval" data-k="name" value="${esc(o.name||'')}"><label class="mu">Website or handle</label><input class="tval" data-k="handle" placeholder="@yourname" value="${esc(o.handle||'')}">
   <p class="mu">Use your own videos, or videos you have the right to use. Reposting other people's videos can get your account limited.</p>
   <button class="btn" data-x="mkshorts">${S.busy||('Make '+n+' short'+(n>1?'s':''))}</button></div>
-  ${S.out.map(x=>`<div class="card"><video src="${x.url}" controls playsinline style="width:100%;border-radius:14px;max-height:70vh"></video><p><a class="btn" href="${x.url}" download="${x.name}">Download</a></p></div>`).join('')}
+  ${S.out.map((x,i)=>`<div class="card"><video src="${x.url}" controls playsinline style="width:100%;border-radius:14px;max-height:70vh"></video><p><a class="btn" href="${x.url}" download="${x.name}">Download</a> <button class="chip" data-x="bilis" data-i="${i}">Bilibili pack</button></p></div>`).join('')}
   <div class="card"><h4>My shorts on this device</h4>${hist.length?hist.map(h=>`<p class="mu">${esc(h.n)} · ${new Date(h.at).toLocaleString()}</p>`).join(''):'<p class="mu">No shorts yet. Names are kept here; download each short after making it.</p>'}</div>`}
 function wrapT(x,t,w){const ws=t.split(' '),L=[];let c='';for(const a of ws){const q=c?c+' '+a:a;if(x.measureText(q).width>w&&c){L.push(c);c=a}else c=q}if(c)L.push(c);return L.slice(0,3)}
 async function mkShorts(){keep();const S=T.sh,o=T.opts,tk=T.id==='tiktok',earn=tk&&o.mode==='Earn';if(!S.url){toast('Pick a video first');return}
   const maxn=earn?2:5,n=Math.min(+o.count||Math.min(3,maxn),maxn),len=+o.len||(earn?65:30);S.out=[];
-  try{for(let i=0;i<n;i++){S.busy=`Making short ${i+1} of ${n}…`;paint();const st=+(o['s'+i]??0);const url=await recShort(S.url,st,Math.min(len,Math.max(3,(S.dur||len)-st)),o);const name=`short-${Date.now()%100000}-${i+1}.webm`;S.out.push({url,name});const h=store.get('vhist',[]);h.unshift({n:name,at:Date.now()});store.set('vhist',h.slice(0,18))}addLog('Made '+n+' shorts')}
+  let plan=null;try{if((o.pick||'AI').startsWith('AI')){plan=await shFind(len,n);if(!plan)toast('AI found no close-ups, so your start times are used.')}}catch(e){toast('AI search failed: '+e.message)}
+  try{for(let i=0;i<(plan?plan.length:n);i++){S.busy=`Making short ${i+1} of ${n}…`;paint();const st=+(o['s'+i]??0);const url=await recShort(S.url,st,plan?plan[i].tot:Math.min(len,Math.max(3,(S.dur||len)-st)),o,plan&&plan[i].segs);const name=`short-${Date.now()%100000}-${i+1}.webm`;S.out.push({url,name});const h=store.get('vhist',[]);h.unshift({n:name,at:Date.now()});store.set('vhist',h.slice(0,18))}addLog('Made '+n+' shorts')}
   catch(e){toast('Could not make the short: '+e.message)}
   S.busy='';paint()}
-async function recShort(src,st,len,o){const v=document.createElement('video');v.src=src;v.playsInline=true;await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('video not readable'))});
-  v.currentTime=st;await new Promise(r=>{v.onseeked=r});const c=document.createElement('canvas');c.width=540;c.height=960;const x=c.getContext('2d'),cs=c.captureStream(30);
+async function recShort(src,st,len,o,segs){const v=document.createElement('video');v.src=src;v.playsInline=true;await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('video not readable'))});
+  const pts=segs&&T.sh.pts?T.sh.pts:[];segs=segs||[[st,st+len]];v.currentTime=segs[0][0];await new Promise(r=>{v.onseeked=r});const c=document.createElement('canvas');c.width=540;c.height=960;const x=c.getContext('2d'),cs=c.captureStream(30);
   try{const vs=v.captureStream();vs.getAudioTracks().forEach(t=>cs.addTrack(t))}catch{}
   const mt=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?'video/webm;codecs=vp8,opus':'video/webm',rec=new MediaRecorder(cs,{mimeType:mt}),ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);const done=new Promise(r=>{rec.onstop=r});
-  const TH=170,BH=110,AH=c.height-TH-BH,blur=(o.frame||'').startsWith('Show');
+  let px=-1,py=-1;const TH=170,BH=110,AH=c.height-TH-BH,blur=(o.frame||'').startsWith('Show');
   const draw=()=>{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const vw=v.videoWidth,vh=v.videoHeight;x.save();x.beginPath();x.rect(0,TH,c.width,AH);x.clip();
     if(blur){x.filter='blur(18px)';const s=Math.max(c.width/vw,AH/vh);x.drawImage(v,(c.width-vw*s)/2,TH+(AH-vh*s)/2,vw*s,vh*s);x.filter='none'}
-    const s=blur?Math.min(c.width/vw,AH/vh):Math.max(c.width/vw,AH/vh);x.drawImage(v,(c.width-vw*s)/2,TH+(AH-vh*s)/2,vw*s,vh*s);x.restore();
+    if(blur||!pts.length){const s=blur?Math.min(c.width/vw,AH/vh):Math.max(c.width/vw,AH/vh);x.drawImage(v,(c.width-vw*s)/2,TH+(AH-vh*s)/2,vw*s,vh*s)}
+    else{const tt=v.currentTime;let p=pts[0];pts.forEach(q=>{if(Math.abs(q.t-tt)<Math.abs(p.t-tt))p=q});const a=c.width/AH,cw=Math.min(vw,vh*a)/1.2,chh=cw/a;if(px<0){px=(+p.cx||.5)*vw;py=(+p.cy||.45)*vh}px+=((+p.cx||.5)*vw-px)*.12;py+=((+p.cy||.45)*vh-py)*.12;
+      x.drawImage(v,Math.min(Math.max(px-cw/2,0),vw-cw),Math.min(Math.max(py-chh*.42,0),vh-chh),cw,chh,0,TH,c.width,AH)}
+    x.restore();
     x.textAlign='center';x.fillStyle='#111';x.font='900 40px sans-serif';const L=wrapT(x,(o.hook||'').toUpperCase(),c.width-60);L.forEach((l,i)=>x.fillText(l,c.width/2,70+i*46-(L.length-1)*14));
     x.fillStyle='#e11d48';x.fillRect(0,TH-6,c.width,6);x.fillStyle='#111';x.font='800 32px sans-serif';x.fillText(o.name||'',c.width/2,c.height-BH+48);x.fillStyle='#666';x.font='600 22px sans-serif';x.fillText(o.handle||'',c.width/2,c.height-BH+84)};
-  rec.start();await v.play();await new Promise(res=>{const f=()=>{draw();if(v.currentTime-st>=len||v.ended)res();else requestAnimationFrame(f)};f()});v.pause();rec.stop();await done;return URL.createObjectURL(new Blob(ch,{type:'video/webm'}))}
+  rec.start();await v.play();let gi=0,used=0;await new Promise(res=>{const f=()=>{draw();const sg=segs[gi],last=gi>=segs.length-1,el=used+Math.max(0,v.currentTime-sg[0]);
+    if(el>=len-.05)res();else if(v.currentTime>=sg[1]||v.ended){if(last)res();else{used+=sg[1]-sg[0];gi++;v.currentTime=segs[gi][0];if(v.paused||v.ended)v.play().catch(()=>{});requestAnimationFrame(f)}}else requestAnimationFrame(f)};f()});v.pause();rec.stop();await done;return URL.createObjectURL(new Blob(ch,{type:'video/webm'}))}
 /* pin designer */
 const PC={Amber:'#f5b800',Rose:'#e8527a',Sky:'#38a8e8',Mint:'#3cc9a0',Flame:'#f2541b',Black:'#1b1b1b'};
 function pinView(){keep();const o=T.opts=T.opts||{},sel=(k,a)=>`<select class="topt" data-k="${k}">${a.map(x=>`<option ${o[k]===x?'selected':''}>${x}</option>`).join('')}</select>`;
@@ -498,7 +503,7 @@ function vmView(){const o=T.opts=T.opts||{},V=vm(),P=vparams(o);o.vratio=P.ratio
   <button class="btn" data-x="vmmake">Make video</button>
   <p class="mu" style="margin-top:10px">The video is recorded live in this browser, so it takes as long as the video itself. Keep the screen on and this page open. Chrome works best.</p></div>
   ${V.err?`<div class="card out">${esc(V.err)}</div>`:''}
-  ${V.out?`<div class="card"><h4>Your video</h4><video src="${V.out.url}" controls playsinline style="width:100%;border-radius:14px;max-height:70vh"></video><p class="mu" style="margin-top:8px">${mmss(V.out.dur)} · ${(V.out.size/1048576).toFixed(1)} MB · ${esc(V.out.name.split('.').pop().toUpperCase())}</p>${V.out.notes.map(n=>`<p class="mu">${esc(n)}</p>`).join('')}<a class="btn" href="${V.out.url}" download="${esc(V.out.name)}">Download</a></div>`:''}`}
+  ${V.out?`<div class="card"><h4>Your video</h4><video src="${V.out.url}" controls playsinline style="width:100%;border-radius:14px;max-height:70vh"></video><p class="mu" style="margin-top:8px">${mmss(V.out.dur)} · ${(V.out.size/1048576).toFixed(1)} MB · ${esc(V.out.name.split('.').pop().toUpperCase())}</p>${V.out.notes.map(n=>`<p class="mu">${esc(n)}</p>`).join('')}<button class="chip" data-x="bili">Bilibili pack</button> <a class="btn" href="${V.out.url}" download="${esc(V.out.name)}">Download</a></div>`:''}`}
 
 /* script writing */
 async function vmWrite(){keep();vsync();const V=vm();if(V.busy)return;const o=T.opts,L=vlg(o),P=vparams(o),sec=P.long?10:7,n=Math.max(4,Math.round(P.len/sec)),per=P.len/n;
@@ -639,7 +644,7 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
       x.fillStyle=dark?'#2a3150':'#d9d9de';x.fillRect(0,0,W,6*u);x.fillStyle=acc;x.fillRect(0,0,W*Math.min(1,t/total),6*u)};
     draw(0);
     let fast=null;try{fast=await vFast({cv,draw,total,W,H,q,V,vstat,voice,mus,LEAD})}catch(er){if(er.message==='Stopped')throw er;notes.push('Fast export did not work here ('+er.message+'), so live recording was used.')}
-    if(fast){V.out={url:URL.createObjectURL(fast),name:`n-video-${ratio.replace(':','x')}-${Date.now()%100000}.mp4`,dur:total,size:fast.size,notes};addLog('Made a video: '+(sc.title||'untitled').slice(0,40));return}
+    if(fast){V.out={url:URL.createObjectURL(fast),name:`n-video-${ratio.replace(':','x')}-${Date.now()%100000}.mp4`,dur:total,size:fast.size,notes,title:sc.title||'',desc:(sc.scenes||[]).map(s=>s.narration).join(' ').slice(0,500)};addLog('Made a video: '+(sc.title||'untitled').slice(0,40));return}
     notes.push('Live recording was used. Some players show a wrong length for this file.');
     /* 4 record */
     const dest=ac.createMediaStreamDestination(),t0=ac.currentTime+.3;
@@ -661,7 +666,7 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
     if(V.lost)notes.push('The screen paused for a moment while recording, so part of the video may freeze. Next time keep the screen on and this page open.');
     const ext=mt.includes('mp4')?'mp4':'webm';if(ext==='webm')notes.push('This browser saves WebM. YouTube and most apps accept it. Chrome on Android and desktop can also save MP4.');
     const blob=new Blob(ch,{type:mt?mt.split(';')[0]:'video/webm'});
-    V.out={url:URL.createObjectURL(blob),name:`n-video-${ratio.replace(':','x')}-${Date.now()%100000}.${ext}`,dur:total,size:blob.size,notes};addLog('Made a video: '+(sc.title||'untitled').slice(0,40))}
+    V.out={url:URL.createObjectURL(blob),name:`n-video-${ratio.replace(':','x')}-${Date.now()%100000}.${ext}`,dur:total,size:blob.size,notes,title:sc.title||'',desc:(sc.scenes||[]).map(s=>s.narration).join(' ').slice(0,500)};addLog('Made a video: '+(sc.title||'untitled').slice(0,40))}
   catch(er){V.err=er.message==='Stopped'?'Stopped.':'Could not make the video. '+er.message}
   finally{try{wl&&wl.release()}catch{}try{ac.close()}catch{}V.busy=false;rp()}}
 
@@ -709,10 +714,10 @@ const mstat=m=>m.s==='no'?'No access':m.s==='err'?'Error':(m.cd>Date.now()||m.s=
 function gmSet(k,n,fn){const g=store.get('gm',{}),m=(g[k]||[]).find(x=>x.n===n);if(!m)return;fn(m);store.set('gm',g)}
 async function listM(k){const r=await fetch(GB+'/models?pageSize=200',{headers:{'x-goog-api-key':k}});if(!r.ok)throw new Error(r.status+' '+((await r.json().catch(()=>({}))).error?.message||'bad key'));
   const a=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
-  return{t:a.filter(n=>/gemini|gemma/.test(n)&&!/tts|image|embed|live|audio|aqa|imagen|veo|robot|computer|learnlm/.test(n)),s:a.filter(n=>/tts/.test(n))}}
+  return{t:a.filter(n=>/gemini|gemma/.test(n)&&!/tts|image|embed|live|audio|aqa|imagen|veo|robot|computer|learnlm/.test(n)),s:a.filter(n=>/tts/.test(n)),i:a.filter(n=>/image/.test(n)&&!/imagen/.test(n))}}
 async function chkKey(k){if(!k)return;S.chk=k;render();let L;
   try{L=await listM(k)}catch(e){toast('Could not read models: '+e.message);S.chk=null;render();return}
-  const old=(store.get('gm',{})[k]||[]),gt=store.get('gt',{});gt[k]=L.s;store.set('gt',gt);
+  const old=(store.get('gm',{})[k]||[]),gt=store.get('gt',{});gt[k]=L.s;store.set('gt',gt);const gi0=store.get('gi',{});gi0[k]=L.i;store.set('gi',gi0);
   let g=store.get('gm',{});g[k]=L.t.map(n=>old.find(x=>x.n===n)||{n,s:'?',u:0,d:''});store.set('gm',g);render();
   for(const n of L.t){const r=await fetch(`${GB}/models/${encodeURIComponent(n)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:'Hi'}]}],generationConfig:{maxOutputTokens:8}})}).catch(()=>null);
     gmSet(k,n,m=>{m.s=!r?'err':r.ok?'ok':r.status===429?'lim':'no';m.cd=0});render()}
@@ -835,6 +840,59 @@ $('#tool').addEventListener('click',e=>{const el=e.target.closest('[data-x]');if
   else if(a==='vdelv'){keep();const id=T.opts.vcv||(store.get('cvoices',[])[0]||{}).id,key=store.get('elk','');if(!id||!confirm('Delete this cloned voice?'))return;
     fetch('https://api.elevenlabs.io/v1/voices/'+id,{method:'DELETE',headers:{'xi-api-key':key}}).catch(()=>{});store.set('cvoices',store.get('cvoices',[]).filter(v=>v.id!==id));T.opts.vcv='';paint()}});
 $('#tool').addEventListener('change',e=>{if(T.id!=='voice')return;const t=e.target;if(t.id==='vfile'){keep();T.vfile=t.files[0]||null;paint()}else if(t.dataset&&t.dataset.k==='veng'){keep();paint()}});
+
+/* ===== v3: back button, AI close-up shorts, Bilibili pack, Nano Banana 2 ===== */
+const NS=[];let Q=0;const nv=d=>{if(Q)return;NS.push(d);history.pushState({n:NS.length},'')};
+const _oT=openTool,_oM=openMod;
+openTool=function(id){const o=$('#tool').classList.contains('open');nv({k:'tool',mod:o&&T&&T.mod&&!T.id?T.mod:''});_oT(id)};
+openMod=function(id){if(!$('#tool').classList.contains('open'))nv({k:'mod'});_oM(id)};
+window.addEventListener('popstate',()=>{const n=NS.pop();if(!n)return;Q=1;try{
+  if(n.k==='bili')$('#bili').classList.remove('open');else if(n.k==='chat')$('#chat').classList.remove('open');
+  else if(n.k==='tool'){if(n.mod)_oM(n.mod);else $('#tool').classList.remove('open')}
+  else if(n.k==='mod')$('#tool').classList.remove('open');else if(n.k==='screen'){S.screen=n.prev;render()}}finally{Q=0}});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a==='closeChat'||a==='closeTool'||a==='closeBili'){if(NS.length){e.stopImmediatePropagation();history.back()}return}
+  if(a==='go'){const t=NS[NS.length-1];if(t&&t.k==='screen'&&t.prev===id){e.stopImmediatePropagation();history.back();return}if(id!==S.screen)nv({k:'screen',prev:S.screen});return}
+  if((a==='openChat'||(a==='mod'&&id==='ai'))&&!$('#chat').classList.contains('open'))nv({k:'chat'})},true);
+/* AI finds the best close-up moments */
+async function shFrames(src,dur,step){const v=document.createElement('video');v.src=src;v.muted=true;v.playsInline=true;await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error('video not readable'))});
+  const c=document.createElement('canvas'),w=256;c.width=w;c.height=Math.round(w*v.videoHeight/v.videoWidth);const x=c.getContext('2d'),out=[];
+  for(let t=1;t<dur-.5;t+=step){v.currentTime=t;await new Promise(r=>{v.onseeked=r});x.drawImage(v,0,0,c.width,c.height);out.push({t:Math.round(t*10)/10,d:c.toDataURL('image/jpeg',.6).split(',')[1]})}return out}
+async function shFind(len,n){const S=T.sh,dur=S.dur||0;S.pts=[];if(dur<len+2)return null;const step=Math.max(2,Math.round(dur/80));S.busy='AI is opening the video…';paint();const fr=await shFrames(S.url,dur,step),pts=[];
+  for(let i=0;i<fr.length;i+=30){const b=fr.slice(i,i+30),parts=[{text:'Each picture is one frame of a video, labelled with its time in seconds. Return JSON for EVERY frame: {"frames":[{"t":number,"shot":"close"|"medium"|"wide","cx":number,"cy":number,"score":number}]}. shot is close ONLY for a tight close-up where a face or the main subject fills much of the frame. Master shots, wide shots, two-shots and group shots are wide or medium. cx and cy (0 to 1) are the centre of the main face or subject, from the left and from the top. score (0 to 10) is how interesting, emotional or hook-worthy the moment looks.'}];
+    b.forEach(f=>parts.push({text:'t='+f.t},{inlineData:{mimeType:'image/jpeg',data:f.d}}));S.busy=`AI is watching the video… ${Math.min(i+30,fr.length)} of ${fr.length}`;paint();
+    const r=await gemini([{role:'user',parts}],'You are a video editor. Reply with JSON only.',{generationConfig:{responseMimeType:'application/json'}});
+    try{const j=JSON.parse(r.replace(/```json|```/g,'').trim());pts.push(...(j.frames||j))}catch{}}
+  S.pts=pts.filter(p=>p&&isFinite(p.t)).sort((a,b)=>a.t-b.t);const runs=[];let cur=null;
+  S.pts.forEach(p=>{if(p.shot==='close'){if(cur&&p.t-cur.e<=step*1.6){cur.e=p.t;cur.s+=+p.score||0;cur.n++}else{cur={b:p.t,e:p.t,s:+p.score||0,n:1};runs.push(cur)}}});
+  if(!runs.length)return null;runs.forEach(r=>{r.a=Math.max(0,r.b-step*.4);r.z=Math.min(dur,r.e+step*.9);r.v=r.s/r.n*(1+Math.min(r.n,6)/10)});runs.sort((a,b)=>b.v-a.v);
+  const plan=[];let k=0;for(let i=0;i<n;i++){const segs=[];let tot=0;while(k<runs.length&&tot<len){const r=runs[k++],l=Math.min(r.z-r.a,len-tot);segs.push([r.a,r.a+l]);tot+=l}if(tot<4)break;segs.sort((a,b)=>a[0]-b[0]);plan.push({segs,tot})}
+  return plan.length?plan:null}
+/* Bilibili pack */
+let B={};
+function bPaint(){const t=B.tab,r=B.r[t];$('#bbody').innerHTML=`<div class="card"><p class="mu">Download the video, then copy the title, description and tags into Bilibili.</p><a class="btn" href="${B.c.url}" download="${esc(B.c.name)}">Download video</a></div>
+  <div class="seg">${['China · bilibili.com','International · bilibili.tv'].map((x,i)=>`<button class="${i===t?'on':''}" data-x="btab" data-i="${i}">${x}</button>`).join('')}</div>
+  ${r?['title','desc'].map(k=>`<div class="card"><h4>${k==='title'?'Title':'Description'}</h4><p style="white-space:pre-wrap;color:var(--ink)">${esc(r[k])}</p><button class="chip" data-x="bcopy" data-k="${k}">Copy</button></div>`).join('')+`<div class="card"><h4>Tags</h4><p>${r.tags.map(g=>`<span class="chip">${esc(g)}</span> `).join('')}</p><button class="chip" data-x="bcopy" data-k="tags">Copy all</button></div>`:`<div class="card"><p class="mu">${esc(B.err||'Writing the title, description and tags…')}</p></div>`}`}
+async function bGen(){const t=B.tab;if(B.r[t])return;B.err='';bPaint();
+  try{const j=await gemini([{role:'user',parts:[{text:`Write a Bilibili upload for this short video in ${t?'English':'Simplified Chinese'}.\nVideo: ${B.c.topic}\nReturn JSON only: {"title":"under 40 characters, catchy","desc":"2 to 4 short plain lines, no false claims","tags":["8 to 10 tags without the # sign"]}`}]}],'You write social media copy.',{generationConfig:{responseMimeType:'application/json'}});
+    const o=JSON.parse(j.replace(/```json|```/g,'').trim());B.r[t]={title:String(o.title||''),desc:String(o.desc||''),tags:(o.tags||[]).map(String).slice(0,12)}}catch(e){B.err='Could not write it. '+e.message}bPaint()}
+function biliPack(c){let el=$('#bili');if(!el){el=document.createElement('section');el.id='bili';el.className='ov';el.style.zIndex=9;el.innerHTML='<div class="chead"><button class="ic" data-act="closeBili" aria-label="Back">&#8592;</button><b>Ready for Bilibili</b></div><div id="bbody" class="tbody"></div>';$('#tool').parentNode.appendChild(el)}
+  el.classList.add('open');nv({k:'bili'});B={c,tab:0,r:[]};bGen()}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-x]');if(!el)return;const a=el.dataset.x;
+  if(a==='bili'&&V.out)biliPack({url:V.out.url,name:V.out.name,topic:(V.out.title||'')+'. '+(V.out.desc||'')});
+  else if(a==='bilis'){const x=T.sh.out[+el.dataset.i];biliPack({url:x.url,name:x.name,topic:(T.opts.hook||'')+' '+(T.sh.name||'')})}
+  else if(a==='btab'&&$('#bili').contains(el)){B.tab=+el.dataset.i;bGen()}
+  else if(a==='bcopy'){const r=B.r[B.tab];navigator.clipboard.writeText(el.dataset.k==='tags'?r.tags.join(' '):r[el.dataset.k]).then(()=>toast('Copied'),()=>toast('Could not copy'))}});
+/* Nano Banana 2 */
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-x="mkimg"]');if(!el)return;e.stopImmediatePropagation();keep();const p=(T.ip||'').trim();if(!p||T.busy)return;
+  const o=T.opts,sz=o.isize||'Vertical',pol=()=>{const d={Vertical:[768,1344],Horizontal:[1344,768],Square:[1024,1024]}[sz];return `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${d[0]}&height=${d[1]}&nologo=true&seed=${Date.now()%99999}`};T.iurl='';T.inote='';
+  if((o.ieng||'Nano').startsWith('Nano')){T.busy=true;T.inote='Nano Banana 2 is drawing…';paint();let ok=false,why='';const gi=store.get('gi',{});
+    for(const k of store.get('keys',[])){const ms=(gi[k]&&gi[k].length?gi[k]:['gemini-3.1-flash-image']).slice().sort((a,b)=>/3\.1-flash-image/.test(b)-/3\.1-flash-image/.test(a));
+      for(const m of ms.slice(0,2)){const r=await fetch(`${GB}/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:p}]}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:{Vertical:'9:16',Horizontal:'16:9',Square:'1:1'}[sz]}}})}).catch(()=>null);
+        if(!r){why='network';continue}if(r.ok){const j=await r.json(),im=(j.candidates?.[0]?.content?.parts||[]).find(z=>z.inlineData);if(im){T.iurl=`data:${im.inlineData.mimeType||'image/png'};base64,${im.inlineData.data}`;ok=true;break}why='no image came back';continue}
+        const er=await r.json().catch(()=>({}));why=r.status+': '+(er.error?.message||'failed').slice(0,110)}if(ok)break}
+    T.busy=false;if(!ok){T.iurl=pol();T.inote='Nano Banana 2 did not answer ('+(why||'add a Gemini key in Settings')+'). The free service made this one. Nano Banana 2 needs a Gemini key with billing turned on.'}}
+  else T.iurl=pol();addLog('Image: '+p.slice(0,40));paint()},true);
 applyTheme();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
