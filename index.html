@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1f5cff">
 <title>N Multimedia Management</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cdefs%3E%3ClinearGradient id=%22fb%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%231c1160%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%235b2bd6%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff4f9a%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22fg%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff6bf%22/%3E%3Cstop offset=%22.45%22 stop-color=%22%23ffc400%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff8a00%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22fl%22 cx=%22.28%22 cy=%22.12%22 r=%22.85%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%22.5%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3Cfilter id=%22fs%22 x=%22-20%25%22 y=%22-20%25%22 width=%22140%25%22 height=%22150%25%22%3E%3CfeDropShadow dx=%220%22 dy=%2212%22 stdDeviation=%2210%22 flood-color=%22%2314052e%22 flood-opacity=%22.55%22/%3E%3C/filter%3E%3C/defs%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url%28%23fb%29%22/%3E%3Ccircle cx=%22410%22 cy=%2296%22 r=%22150%22 fill=%22%23ff4f9a%22 opacity=%22.28%22/%3E%3Crect width=%22512%22 height=%22512%22 rx=%22116%22 fill=%22url%28%23fl%29%22/%3E%3Crect x=%228%22 y=%228%22 width=%22496%22 height=%22496%22 rx=%22108%22 fill=%22none%22 stroke=%22%23fff%22 stroke-opacity=%22.28%22 stroke-width=%225%22/%3E%3Cpath d=%22M128 372V120h60l136 152V120h60v252h-60L188 220v152z%22 fill=%22url%28%23fg%29%22 filter=%22url%28%23fs%29%22/%3E%3Cpath d=%22M128 120h60l16 18-16 0z%22 fill=%22%23fff%22 opacity=%22.0%22/%3E%3Cg fill=%22%23fff%22 opacity=%22.92%22%3E%3Crect x=%22156%22 y=%22424%22 width=%2214%22 height=%2214%22 rx=%227%22/%3E%3Crect x=%22186%22 y=%22408%22 width=%2214%22 height=%2230%22 rx=%227%22/%3E%3Crect x=%22216%22 y=%22390%22 width=%2214%22 height=%2248%22 rx=%227%22/%3E%3Crect x=%22246%22 y=%22404%22 width=%2214%22 height=%2234%22 rx=%227%22/%3E%3Crect x=%22276%22 y=%22382%22 width=%2214%22 height=%2256%22 rx=%227%22/%3E%3Crect x=%22306%22 y=%22408%22 width=%2214%22 height=%2230%22 rx=%227%22/%3E%3Crect x=%22336%22 y=%22422%22 width=%2214%22 height=%2216%22 rx=%227%22/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -142,7 +142,7 @@ function modRow(m){return `<button class="row" data-act="mod" data-id="${m.id}">
 
 function home(){
   const favs=S.edit?SUB:SUB.filter(t=>S.fav.includes(t.id));
-  return `<div class="top"><button class="ic" data-act="go" data-id="settings" aria-label="Menu">☰</button><h1>N Multimedia<small>Management</small></h1><span class="pro">👑 Pro</span></div>
+  return `<div class="top"><button class="ic" data-act="go" data-id="settings" aria-label="Menu">☰</button><h1><span class="lg">${LOGO}</span><span class="nm">N Multimedia<small>Management</small></span></h1><span class="pro">👑 Pro</span></div>
   <div class="welcome"><div><h2>Welcome Back!</h2><p>Your Personal Digital Workspace</p><b>Create • Manage • Automate • Grow</b></div><span class="big">💻</span></div>
   <label class="search"><span>🔍</span><input id="q" type="search" placeholder="Search All Tools..." value="${esc(S.q)}" aria-label="Search tools"></label>
   ${S.q?`<h3 class="sec">Results</h3>${results()}`:`
@@ -1023,6 +1023,46 @@ async function mkShorts(){keep();const S=T.sh,o=T.opts,tk=T.id==='tiktok',earn=t
     run(4,100,'Ready to post');addLog('Made '+parts.length+' shorts')}
   catch(e){toast('Could not make the shorts: '+e.message)}
   S.run=null;S.busy='';paint()}
+
+/* ===== v5: new logo, colourful capsules, URL Shortener ===== */
+const LOGO=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="hb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c1160"/><stop offset=".5" stop-color="#5b2bd6"/><stop offset="1" stop-color="#ff4f9a"/></linearGradient><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6bf"/><stop offset=".45" stop-color="#ffc400"/><stop offset="1" stop-color="#ff8a00"/></linearGradient><radialGradient id="hl" cx=".28" cy=".12" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="hs" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#14052e" flood-opacity=".55"/></filter></defs><rect width="512" height="512" rx="116" fill="url(#hb)"/><circle cx="410" cy="96" r="150" fill="#ff4f9a" opacity=".28"/><rect width="512" height="512" rx="116" fill="url(#hl)"/><rect x="8" y="8" width="496" height="496" rx="108" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5"/><path d="M128 372V120h60l136 152V120h60v252h-60L188 220v152z" fill="url(#hg)" filter="url(#hs)"/><path d="M128 120h60l16 18-16 0z" fill="#fff" opacity=".0"/><g fill="#fff" opacity=".92"><rect x="156" y="424" width="14" height="14" rx="7"/><rect x="186" y="408" width="14" height="30" rx="7"/><rect x="216" y="390" width="14" height="48" rx="7"/><rect x="246" y="404" width="14" height="34" rx="7"/><rect x="276" y="382" width="14" height="56" rx="7"/><rect x="306" y="408" width="14" height="30" rx="7"/><rect x="336" y="422" width="14" height="16" rx="7"/></g></svg>`;
+(()=>{const C=[['#3b82f6','#1d4ed8','#173fa8'],['#ff6aa8','#e11d74','#a30f52'],['#ff9a3d','#f2541b','#b73a0c'],['#34d399','#059669','#04694a'],['#a78bfa','#6d28d9','#4c1d95'],['#22d3ee','#0891b2','#0b6178'],['#fb7185','#e11d48','#a3122f'],['#fcd34d','#f59e0b','#b27205']];
+const s=document.createElement('style');s.textContent=`
+.chip,.seg button{background:linear-gradient(180deg,var(--c1),var(--c2))!important;color:#fff!important;font-weight:800!important;border:0!important;text-shadow:0 1px 2px rgba(0,0,0,.28);letter-spacing:.2px;box-shadow:0 4px 0 var(--cs),0 9px 16px rgba(0,0,0,.16)!important}
+${C.map((c,i)=>`.chip:nth-child(8n+${i+1}),.seg button:nth-child(8n+${i+1}){--c1:${c[0]};--c2:${c[1]};--cs:${c[2]}}`).join('')}
+.chip:nth-child(8n+8),.seg button:nth-child(8n+8){color:#3a2400!important;text-shadow:none}
+.chip.on,.seg button.on{transform:translateY(2px) scale(1.05);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--c2),0 8px 16px rgba(0,0,0,.2)!important}
+.chip:active,.seg button:active{transform:translateY(3px)!important;box-shadow:0 1px 0 var(--cs)!important}
+.top h1{display:flex;align-items:center;gap:10px}.lg svg{width:44px;height:44px;display:block;border-radius:13px;box-shadow:0 6px 16px rgba(91,43,214,.45)}.nm{display:block;line-height:1.1}
+.ub{background:linear-gradient(135deg,#1c1160,#5b2bd6 55%,#ff4f9a);color:#fff;border:0;text-align:center;overflow:hidden}.ub .ubh{display:flex;align-items:center;gap:10px;justify-content:center;font-weight:800;opacity:.95}.ub .ubh svg{width:34px;height:34px;border-radius:10px}
+.ub .us{font-size:1.45em;font-weight:900;margin:14px 0;word-break:break-all;text-shadow:0 2px 8px rgba(0,0,0,.35)}.ub img{background:#fff;padding:8px;border-radius:16px;margin:12px auto 0;display:block}.ub .mu{color:#fff;opacity:.8}
+.ul{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.ul b{display:block;word-break:break-all}.ul .mu{word-break:break-all}
+`;document.head.appendChild(s)})();
+SUB.push({id:'urlsh',n:'URL Shortener',e:'🔗'});LOCAL.urlsh='URL Shortener';MODT.util.unshift('urlsh');MODT.social.push('urlsh');
+const US=['is.gd','v.gd','TinyURL','CleanURI'];
+const jsonp=u=>new Promise((res,rej)=>{const cb='_j'+Date.now()+Math.floor(Math.random()*999),s=document.createElement('script'),t=setTimeout(()=>{rej(new Error('No answer'));s.remove()},12000);window[cb]=d=>{clearTimeout(t);res(d);s.remove();delete window[cb]};s.onerror=()=>{clearTimeout(t);rej(new Error('Blocked'));s.remove()};s.src=u+'&callback='+cb;document.head.appendChild(s)});
+async function shorten(url,alias,first){let err='';const order=[0,1,2,3].sort((a,b)=>(b===first)-(a===first));
+  for(const i of order){try{
+    if(i<2){const d=await jsonp(`https://${i?'v.gd':'is.gd'}/create.php?format=json&url=${encodeURIComponent(url)}${alias?'&shorturl='+encodeURIComponent(alias):''}`);if(d.shorturl)return{s:d.shorturl,p:US[i]};err=d.errormessage||'failed';continue}
+    if(alias)continue;
+    if(i===2){const r=await fetch('https://tinyurl.com/api-create.php?url='+encodeURIComponent(url));const t=r.ok?(await r.text()).trim():'';if(/^https?:/.test(t))return{s:t,p:US[2]};continue}
+    const r=await fetch('https://cleanuri.com/api/v1/shorten',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'url='+encodeURIComponent(url)}),j=await r.json();if(j.result_url)return{s:j.result_url,p:US[3]};err=j.error||'failed'}catch(e){err=e.message}}
+  throw new Error(err||'No service answered')}
+function urlView(){const h=store.get('urls',[]),r=T.ures;
+  return `<div class="card"><h4>Make a short link</h4><p class="mu">Paste a long link and get a short one to share anywhere.</p><textarea id="uin" rows="3" placeholder="https://example.com/a/very/long/link" aria-label="Long link">${esc(T.uin||'')}</textarea>
+  <label class="mu">Custom ending (optional)</label><input id="ual" value="${esc(T.ual||'')}" placeholder="my-name" autocapitalize="off" autocomplete="off" aria-label="Custom ending">
+  <label class="mu">Link service</label><div class="seg">${US.map((s,i)=>`<button class="${(T.uprov||0)===i?'on':''}" data-x="uprov" data-i="${i}">${s}</button>`).join('')}</div>
+  <p class="mu">If one service is busy, the next one is tried. A custom ending works with is.gd and v.gd.</p><button class="btn" data-x="ushort" style="margin-top:6px">${T.busy?'Working…':'Shorten link'}</button>${T.err?`<p style="color:#e11d48;font-weight:700">${esc(T.err)}</p>`:''}</div>
+  ${r?`<div class="card ub"><div class="ubh"><span class="lg">${LOGO}</span>N Multimedia Management</div><div class="us">${esc(r.s)}</div><div class="row2"><button class="btn" data-x="ucopy" data-s="${esc(r.s)}">Copy</button><button class="btn g" data-x="ushare" data-s="${esc(r.s)}">Share</button></div><img alt="QR code" width="170" height="170" src="https://api.qrserver.com/v1/create-qr-code/?size=170x170&data=${encodeURIComponent(r.s)}"><p class="mu">Made with ${esc(r.p)}</p></div>`:''}
+  <div class="card"><h4>My short links</h4>${h.length?h.map((x,i)=>`<div class="ul"><div><b>${esc(x.s)}</b><span class="mu">${esc(x.l.slice(0,70))}${x.l.length>70?'…':''}<br>${new Date(x.at).toLocaleString()}</span></div><div><button class="chip" data-x="ucopy" data-s="${esc(x.s)}">Copy</button> <button class="chip" data-x="udel" data-i="${i}" aria-label="Delete link">🗑</button></div></div>`).join(''):'<p class="mu">Your links will be saved here on this phone.</p>'}</div>`}
+const _pt2=paint;paint=function(){if(T.id==='urlsh'){$('#tbody').innerHTML=urlView();return}_pt2()};
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-x]');if(!el||T.id!=='urlsh')return;const a=el.dataset.x,sv=()=>{const i=$('#uin'),l=$('#ual');if(i)T.uin=i.value;if(l)T.ual=l.value.trim()};
+  if(a==='uprov'){sv();T.uprov=+el.dataset.i;paint()}
+  else if(a==='ucopy')navigator.clipboard.writeText(el.dataset.s).then(()=>toast('Copied'),()=>toast('Could not copy'));
+  else if(a==='ushare'){try{await navigator.share({url:el.dataset.s,text:el.dataset.s})}catch{navigator.clipboard.writeText(el.dataset.s).then(()=>toast('Copied'))}}
+  else if(a==='udel'){const h=store.get('urls',[]);h.splice(+el.dataset.i,1);store.set('urls',h);paint()}
+  else if(a==='ushort'){sv();let u=(T.uin||'').trim();if(!u){toast('Paste a link first');return}if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(u))u='https://'+u;if(!/^https?:\/\/[^\s.]+\.[^\s]{2,}/i.test(u)){T.err='That does not look like a web link.';paint();return}
+    T.err='';T.busy=true;paint();try{const r=await shorten(u,T.ual||'',T.uprov||0);T.ures=r;const h=store.get('urls',[]);h.unshift({s:r.s,l:u,at:Date.now()});store.set('urls',h.slice(0,50));addLog('Short link: '+r.s)}catch(er){T.ures=null;T.err='Could not shorten it. '+er.message}T.busy=false;paint()}});
 applyTheme();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
