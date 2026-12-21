@@ -814,7 +814,7 @@ async function vFast(o){const{cv,draw,total,W,H,q,V,vstat,voice,mus,LEAD}=o;
 const VG30=['Zephyr','Puck','Charon','Kore','Fenrir','Leda','Orus','Aoede','Callirrhoe','Autonoe','Enceladus','Iapetus','Umbriel','Algieba','Despina','Erinome','Algenib','Rasalgethi','Laomedeia','Achernar','Alnilam','Schedar','Gacrux','Pulcherrima','Achird','Zubenelgenubi','Vindemiatrix','Sadachbia','Sadaltager','Sulafat'];
 const VAGE=[['Child (about 8)','a little boy of about 8','a little girl of about 8','Puck','Leda'],['Teen (about 16)','a teenage boy','a teenage girl','Sadachbia','Laomedeia'],['Young adult (20s)','a young man','a young woman','Orus','Zephyr'],['Adult (30s)','a man in his thirties','a woman in her thirties','Charon','Kore'],['Middle aged (50s)','a middle aged man','a middle aged woman','Alnilam','Sulafat'],['Elderly (70+)','an elderly man','an elderly woman','Algenib','Gacrux']];
 const VTONE=['Natural','Cheerful','Calm and warm','Serious','Storyteller','News reader','Excited'],VSPD=['Normal','Slow','Fast'];
-function voiceView(){const o=T.opts=T.opts||{},cl=(o.veng||'').startsWith('My'),cv=store.get('cvoices',[]),
+function voiceTTSView(){const o=T.opts=T.opts||{},cl=(o.veng||'').startsWith('My'),cv=store.get('cvoices',[]),
   sl=(k,a,d)=>`<select class="topt" data-k="${k}">${a.map(z=>{const v=Array.isArray(z)?z[0]:z,l=Array.isArray(z)?z[1]:z;return `<option value="${esc(String(v))}" ${String(o[k]??d)===String(v)?'selected':''}>${esc(String(l))}</option>`}).join('')}</select>`;
   return `<div class="card"><textarea id="vin" rows="5" placeholder="Text to speak (any language)" aria-label="Text to speak">${esc(T.vtxt||'')}</textarea>
   <label class="mu">Translate to</label>${sl('vtr',[['','Keep my text as it is'],...VL.map((l,i)=>[i,l[0]+' · '+l[1]])],'')}
@@ -1552,6 +1552,150 @@ function vCap2(x,lines,cx,bottom,sz,al,mode,p,pi,acc){
       else{x.lineWidth=Math.max(3,sz*.2);x.strokeStyle='#000';x.strokeText(t.t,px,y);x.fillStyle=mode==='Colourful words'?VPAL[(pi*2+gi)%VPAL.length][0]:'#fff';x.fillText(t.t,px,y)}
       gi++;px+=t.w})});
   x.globalAlpha=1}
+
+/* ===== Voice Studio: every voice module inside Voice Maker ===== */
+const VTABS=[['tts','Text → Speech'],['multi','Dialogue'],['stt','Speech → Text'],['sts','Speech → Speech'],['i2t','Image → Text'],['t2i','Text → Image'],['conv','Files']];
+const VMETA=[['TXT','txt','text/plain'],['SRT subtitles','srt','application/x-subrip'],['VTT subtitles','vtt','text/vtt'],['LRC lyrics','lrc','text/plain'],['JSON','json','application/json'],['CSV','csv','text/csv'],['Markdown','md','text/markdown'],['HTML','html','text/html'],['Word (.doc)','doc','application/msword'],['RTF','rtf','application/rtf'],['XML','xml','application/xml'],['ZIP (all files + audio)','zip','application/zip']];
+const VIM=['Read the text in the image (OCR)','Describe the image','Write a voice-over script for it'];
+const VCH=[];VAGE.forEach((a,i)=>[0,1].forEach(f=>VCH.push([i+'-'+f,(f?'Female':'Male')+' · '+a[0]])));
+const vsl=(k,a,d)=>{const o=T.opts||{};return `<select class="topt" data-k="${k}">${a.map(z=>{const v=Array.isArray(z)?z[0]:z,l=Array.isArray(z)?z[1]:z;return `<option value="${esc(String(v))}" ${String(o[k]??d)===String(v)?'selected':''}>${esc(String(l))}</option>`}).join('')}</select>`};
+const vb64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const vu8=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+const vcat=a=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;a.forEach(x=>{o.set(x,p);p+=x.length});return o};
+function pcm2wav(pcm,rate){const d=new DataView(new ArrayBuffer(44+pcm.length)),w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');d.setUint32(4,36+pcm.length,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,pcm.length,true);new Uint8Array(d.buffer).set(pcm,44);return new Uint8Array(d.buffer)}
+function vSetAudio(u,ext){T.abytes=u;T.aext=ext;T.adur=0;T.audio=URL.createObjectURL(new Blob([u],{type:ext==='mp3'?'audio/mpeg':'audio/wav'}))}
+function vSetPcm(p,r){vSetAudio(pcm2wav(p,r),'wav');T.adur=p.length/2/r}
+const vAudCard=()=>T.audio?`<div class="card"><audio controls src="${T.audio}" style="width:100%"></audio><p><a class="btn" download="voice.${T.aext||'wav'}" href="${T.audio}">Download</a></p></div>`:'';
+function vOutCard(h,k){return `<div class="card"><h4>${h}</h4><textarea class="topt" data-k="${k}" rows="8">${esc(T.opts[k]||'')}</textarea><div class="row2"><button class="btn" data-x="vcopy" data-k2="${k}">Copy</button><button class="btn" data-x="vuse" data-k2="${k}">Read aloud</button><button class="btn" data-x="vtocv" data-k2="${k}">To files</button></div></div>`}
+/* Gemini speech with key and model rotation */
+async function gtts2(text,cfgs){const keys=store.get('keys',[]);if(!keys.length)throw new Error('No Gemini key yet. Open Settings and add a free key.');
+  const gt=store.get('gt',{}),base=store.get('tts','gemini-3.8-flash-lite-tts'),L=[];keys.forEach(k=>[base,...(gt[k]||[]).filter(n=>n!==base)].forEach(n=>L.push([k,n])));let last='';
+  for(const[k,n]of L.slice(0,12)){for(const sc of cfgs){
+    const r=await fetch(`${GB}/models/${encodeURIComponent(n)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:sc}})}).catch(()=>null);
+    if(!r){last='Network error';break}
+    if(r.ok){const j=await r.json(),p=(j.candidates?.[0]?.content?.parts||[]).find(z=>z.inlineData);if(p){const m=/rate=(\d+)/.exec(p.inlineData.mimeType||'');return{data:p.inlineData.data,rate:m?+m[1]:24000}}last='No audio came back.';break}
+    const e=await r.json().catch(()=>({}));last=r.status+': '+(e.error?.message||'request failed');if(r.status!==400)break}}
+  throw new Error(last||'voice failed')}
+async function vTry(t,c){for(let a=0;;a++){try{return await gtts2(t,c)}catch(e){if(a>=2||!/429|quota|limit|exhaust/i.test(e.message))throw e;await new Promise(r=>setTimeout(r,12000))}}}
+const vCfg=v=>[{voiceConfig:{prebuiltVoiceConfig:{voiceName:v}}}];
+function vChunks(t,max){const out=[];let cur='';(t.replace(/\s+/g,' ').trim().match(/[^.!?।؟。！？]+[.!?।؟。！？]*/g)||[t]).forEach(s=>{s=s.trim();if(!s)return;if(cur&&(cur+' '+s).length>max){out.push(cur);cur=''}if(s.length>max){for(let i=0;i<s.length;i+=max)out.push(s.slice(i,i+max));return}cur=cur?cur+' '+s:s});if(cur)out.push(cur);return out}
+async function vGem(t,o){const f=o.vgen==='Male'?0:1,A=VAGE[+(o.vage??3)]||VAGE[3],vn=o.vsel&&o.vsel!=='Auto'?o.vsel:A[3+f],tone=o.vtone&&o.vtone!=='Natural'?', in a '+o.vtone.toLowerCase()+' tone':'',sp=o.vspd==='Slow'?', slowly':o.vspd==='Fast'?', quickly':'',parts=[];let rate=24000;
+  for(const c of vChunks(t,700)){let r;try{r=await vTry(`Say in the voice of ${A[1+f]}${tone}${sp}: ${c}`,vCfg(vn))}catch(e){r=await vTry(c,vCfg(vn))}parts.push(vu8(r.data));rate=r.rate}
+  return{pcm:vcat(parts),rate}}
+async function vSay(t,o){if((o.veng||'').startsWith('My')){const id=o.vcv||(store.get('cvoices',[])[0]||{}).id,key=store.get('elk','');if(!id)throw new Error('Clone a voice first.');if(!key)throw new Error('Add your ElevenLabs key in Settings.');
+    let r;for(const m of[store.get('elm','eleven_v3'),'eleven_multilingual_v2']){r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text:t,model_id:m})});if(r.ok)break}
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(r.status+': '+(e.detail?.message||e.detail||'request failed'))}
+    vSetAudio(new Uint8Array(await r.arrayBuffer()),'mp3')}
+  else{const g=await vGem(t,o);vSetPcm(g.pcm,g.rate)}}
+const vAsk=(parts,sys,json)=>gemini([{role:'user',parts}],sys,{generationConfig:{responseMimeType:json?'application/json':'text/plain'}});
+const vTr=async(t,i)=>(await gemini([{role:'user',parts:[{text:`Translate into ${VL[i][1]}. Keep the meaning, tone and names. Return only the translation.\n\n${t}`}]}],'You are a professional translator.')).trim();
+async function speak(){keep();const o=T.opts,t0=(T.vtxt||'').trim();if(!t0||T.busy)return;T.busy=true;T.err='';T.vout='';paint();
+  try{let t=t0;if(o.vtr!==undefined&&o.vtr!==''&&VL[+o.vtr]){t=await vTr(t0,+o.vtr);T.vout=t}await vSay(t,o);T.vfinal=t;addLog('Made a voice: '+t.slice(0,40))}
+  catch(e){T.err='Could not make the voice. '+e.message}T.busy=false;paint()}
+/* audio helpers */
+async function vWav16(f){const AC=window.AudioContext||window.webkitAudioContext,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,ac=new AC();let b;
+  try{b=await ac.decodeAudioData(await f.arrayBuffer())}catch{throw new Error('This file could not be read. Try mp3, wav, m4a or mp4.')}finally{ac.close&&ac.close()}
+  if(b.duration>600)throw new Error('The audio is longer than 10 minutes. Please cut it into shorter parts.');
+  const oc=new OC(1,Math.ceil(b.duration*16000),16000),s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();const d=(await oc.startRendering()).getChannelData(0),p=new Int16Array(d.length);
+  for(let i=0;i<d.length;i++){const x=Math.max(-1,Math.min(1,d[i]));p[i]=x<0?x*32768:x*32767}return{wav:pcm2wav(new Uint8Array(p.buffer),16000),dur:b.duration}}
+function vSetSrc(f){T.vsrc=f||null;T.vsrcu=f?URL.createObjectURL(f):''}
+async function vRec2(){if(T.rec2){T.rec2.stop();return}
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),ch=[],m=new MediaRecorder(s);T.rec2=m;m.ondataavailable=e=>ch.push(e.data);
+    m.onstop=()=>{s.getTracks().forEach(x=>x.stop());const mt=m.mimeType||'audio/webm';vSetSrc(new File([new Blob(ch,{type:mt})],'recording.'+(/mp4/.test(mt)?'m4a':'webm'),{type:mt}));T.rec2=null;paint()};m.start();paint()}catch{toast('Microphone not allowed')}}
+const vSrcCard=h=>`<div class="card"><h4>${h}</h4><input type="file" id="vsrcf" accept="audio/*,video/*"><button class="chip" data-x="vrec2">${T.rec2?'⏹ Stop recording':'🎤 Record with microphone'}</button>${T.vsrc?`<p class="mu">Ready: ${esc(T.vsrc.name)}</p><audio controls src="${T.vsrcu||''}" style="width:100%"></audio>`:''}</div>`;
+function vVoiceSel(){const o=T.opts,cl=(o.veng||'').startsWith('My'),cv=store.get('cvoices',[]);
+  return `<label class="mu">Voice type</label>${vsl('veng',['Gemini voices (free)','My cloned voice (ElevenLabs)'],'Gemini voices (free)')}`+(cl?`<label class="mu">My cloned voice</label>${cv.length?vsl('vcv',cv.map(v=>[v.id,v.name]),cv[0].id):'<p class="mu">No cloned voice yet. Make one in Text → Speech.</p>'}`:
+  `<label class="mu">Gender</label>${vsl('vgen',['Female','Male'],'Female')}<label class="mu">Age</label>${vsl('vage',VAGE.map((a,i)=>[i,a[0]]),3)}<label class="mu">Tone</label>${vsl('vtone',VTONE,'Natural')}<label class="mu">Speed</label>${vsl('vspd',VSPD,'Normal')}<label class="mu">Exact voice (optional)</label>${vsl('vsel',['Auto',...VG30],'Auto')}`)}
+/* views */
+function voiceView(){const o=T.opts=T.opts||{},t=T.vtab||'tts',f={tts:voiceTTSView,multi:vMultiV,stt:vSTTv,sts:vSTSv,i2t:vI2Tv,t2i:vT2Iv,conv:vConv}[t];
+  return `<div class="chips">${VTABS.map(([k,l])=>`<button class="chip ${k===t?'on':''}" data-x="vtab" data-k2="${k}">${l}</button>`).join('')}</div>`+f()+(t!=='tts'&&T.err?`<div class="card out">${esc(T.err)}</div>`:'')}
+function vMultiV(){const o=T.opts;return `<div class="card"><h4>Conversation with two characters</h4><p class="mu">Write every line as  Name: words. Use exactly two names, and the same names below.</p><textarea id="vin" rows="7" placeholder="Rafi: Hello!&#10;Mina: Hi, how are you?" aria-label="Conversation">${esc(T.vtxt||'')}</textarea>
+  <label class="mu">Speaker 1 name</label><input class="topt" data-k="m1n" value="${esc(o.m1n||'Rafi')}"><label class="mu">Speaker 1 voice</label>${vsl('m1c',VCH,'3-0')}
+  <label class="mu">Speaker 2 name</label><input class="topt" data-k="m2n" value="${esc(o.m2n||'Mina')}"><label class="mu">Speaker 2 voice</label>${vsl('m2c',VCH,'3-1')}
+  <button class="btn" data-x="vmulti">${T.busy?'Working…':'Make conversation'}</button></div>${vAudCard()}`}
+function vSTTv(){const o=T.opts;return vSrcCard('Audio or video to turn into text')+`<div class="card"><label class="mu">Language of the speech</label>${vsl('vlg',[['','Detect automatically'],...VL.map((l,i)=>[i,l[0]+' · '+l[1]])],'')}<label class="mu">Output</label>${vsl('vts',['Plain text','With timestamps (for subtitles)'],'Plain text')}<button class="btn" data-x="vstt">${T.busy?'Working…':'Convert speech to text'}</button></div>`+(o.sttout?vOutCard('Transcript','sttout'):'')}
+function vSTSv(){return vSrcCard('Speech to change')+`<div class="card"><label class="mu">Translate to</label>${vsl('vtr2',[['','Keep the same language'],...VL.map((l,i)=>[i,l[0]+' · '+l[1]])],'')}${vVoiceSel()}<button class="btn" data-x="vsts">${T.busy?'Working…':'Make new speech'}</button><p class="mu">Gemini voices: the speech is understood, then spoken again in the new voice. A cloned voice with no translation uses ElevenLabs speech-to-speech, which keeps your timing and feeling.</p></div>${T.vout?`<div class="card"><h4>Text that was spoken</h4><p style="white-space:pre-wrap;color:var(--ink)">${esc(T.vout)}</p></div>`:''}${vAudCard()}`}
+function vI2Tv(){const o=T.opts;return `<div class="card"><h4>Picture to text</h4><input type="file" id="vimgf" accept="image/*">${T.vimgu?`<img src="${T.vimgu}" alt="Chosen image" style="width:100%;border-radius:14px;margin-bottom:8px">`:''}<label class="mu">What to do</label>${vsl('vim',VIM,VIM[0])}<label class="mu">Write the answer in</label>${vsl('vimo',[['','Same language as the image'],...VL.map((l,i)=>[i,l[0]+' · '+l[1]])],'')}<button class="btn" data-x="vi2t">${T.busy?'Working…':'Get text'}</button></div>`+(o.i2tout?vOutCard('Result','i2tout'):'')}
+function vT2Iv(){const o=T.opts;return `<div class="card"><h4>Text to image</h4><textarea class="topt" data-k="vip" rows="4" placeholder="Describe the picture (any language)">${esc(o.vip||'')}</textarea><label class="mu">Style</label>${vsl('vist',['Realistic photo','Digital art','Cartoon','Watercolor painting','Cinematic','Anime','3D render'],'Realistic photo')}<label class="mu">Shape</label>${vsl('visz',['Square','Vertical','Horizontal'],'Square')}<button class="btn" data-x="vt2i">${T.busy?'Working…':'Make image'}</button></div>`+(T.viu?`<div class="card"><img src="${T.viu}" alt="Generated image" style="width:100%;border-radius:14px" onerror="this.alt='The image could not load. Try again.'"><p><button class="btn" data-x="vdlimg">Download</button></p></div>`:'')}
+function vConv(){const o=T.opts,src=[['Voice text',T.vfinal||T.vtxt],['Transcript',o.sttout],['Image text',o.i2tout]].filter(x=>x[1]);
+  return `<div class="card"><h4>Turn text into files</h4><p class="mu">Paste text, load it from the other tools, or open a .txt, .srt or .vtt file. Subtitle files use the transcript timings, your voice length, or an estimated reading speed.</p>${src.length?`<div class="chips" style="margin:6px 0">${src.map(([l])=>`<button class="chip" data-x="vcvuse" data-k2="${l}">Use: ${l}</button>`).join('')}</div>`:''}
+  <textarea class="topt" data-k="cvtxt" rows="7" placeholder="Your text…">${esc(o.cvtxt||'')}</textarea><input type="file" id="vcvf" accept=".txt,.srt,.vtt,.md,.json,.csv,text/*">
+  <label class="mu">File type</label>${vsl('vfmt',VMETA.map(m=>[m[1],m[0]]),'srt')}<label class="mu">File name</label><input class="topt" data-k="vfn" value="${esc(o.vfn||'my-voice')}"><button class="btn" data-x="vcvgo">Convert and download</button></div>${T.cvprev?`<div class="card"><h4>Preview</h4><pre style="white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;margin:0;font:inherit;font-size:13px">${esc(T.cvprev.slice(0,3000))}</pre></div>`:''}`}
+/* actions */
+async function vSTT(){keep();const o=T.opts;if(!T.vsrc){toast('Add or record audio first');return}if(T.busy)return;T.busy=true;T.err='';paint();
+  try{const w=await vWav16(T.vsrc),ts=o.vts==='With timestamps (for subtitles)',lg=o.vlg!==undefined&&o.vlg!==''&&VL[+o.vlg]?`The speech is in ${VL[+o.vlg][1]}. `:'';
+    const q=lg+(ts?'Transcribe this audio exactly as spoken, in the original language and script. Return ONLY a JSON array of objects {"start":seconds,"end":seconds,"text":"..."}, one per sentence or short phrase of at most 12 words, in order, with times as numbers in seconds.':'Transcribe this audio exactly as spoken, in the original language and script. Return only the transcript text.');
+    const out=(await vAsk([{inlineData:{mimeType:'audio/wav',data:vb64(w.wav)}},{text:q}],'You are a precise speech transcriber.',ts)).trim();T.vsegs=null;let txt=out;
+    if(ts){try{const a=JSON.parse(out.replace(/```json|```/g,'').trim()).map(x=>({s:+x.start||0,e:+x.end||0,t:String(x.text||'').trim()})).filter(x=>x.t);if(a.length){T.vsegs=a;txt=a.map(x=>x.t).join(' ')}}catch{}}
+    o.sttout=txt;addLog('Speech to text')}catch(e){T.err='Could not read the audio. '+e.message}T.busy=false;paint()}
+async function vSTS(){keep();const o=T.opts;if(!T.vsrc){toast('Add or record audio first');return}if(T.busy)return;T.busy=true;T.err='';T.vout='';paint();
+  try{const cl=(o.veng||'').startsWith('My'),tr=o.vtr2!==undefined&&o.vtr2!==''&&VL[+o.vtr2]?+o.vtr2:-1;
+    if(cl&&tr<0){const id=o.vcv||(store.get('cvoices',[])[0]||{}).id,key=store.get('elk','');if(!id)throw new Error('Clone a voice first.');if(!key)throw new Error('Add your ElevenLabs key in Settings.');
+      const fd=new FormData();fd.append('audio',T.vsrc,T.vsrc.name);fd.append('model_id','eleven_multilingual_sts_v2');fd.append('remove_background_noise','true');
+      const r=await fetch(`https://api.elevenlabs.io/v1/speech-to-speech/${id}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key},body:fd});
+      if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(r.status+': '+(e.detail?.message||e.detail||'request failed'))}vSetAudio(new Uint8Array(await r.arrayBuffer()),'mp3')}
+    else{const w=await vWav16(T.vsrc),t=(await vAsk([{inlineData:{mimeType:'audio/wav',data:vb64(w.wav)}},{text:tr>=0?`Listen and translate the speech into ${VL[tr][1]}. Keep the meaning, tone and names. Return only the translated text.`:'Transcribe this speech exactly as spoken, in the same language and script. Return only the text.'}],'You are a precise transcriber and translator.')).trim();
+      T.vout=t;T.vfinal=t;await vSay(t,o)}
+    addLog('Speech to speech')}catch(e){T.err='Could not convert the speech. '+e.message}T.busy=false;paint()}
+async function vImgB64(f){const bm=await createImageBitmap(f),k=Math.min(1,1800/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9).split(',')[1]}
+async function vI2T(){keep();const o=T.opts;if(!T.vimg){toast('Choose an image first');return}if(T.busy)return;T.busy=true;T.err='';paint();
+  try{const b=await vImgB64(T.vimg),m=o.vim||VIM[0],lg=o.vimo!==undefined&&o.vimo!==''&&VL[+o.vimo]?` Write the answer in ${VL[+o.vimo][1]}.`:'',q=m===VIM[0]?'Read all the text in this image exactly as written, keeping the line order. Return only that text. If there is no text, say so.':m===VIM[1]?'Describe this image clearly and in detail.':'Write a short, natural voice-over script about this image, ready to be read aloud. No headings.';
+    o.i2tout=(await vAsk([{inlineData:{mimeType:'image/jpeg',data:b}},{text:q+lg}],'You are a careful visual assistant.')).trim();addLog('Image to text')}
+  catch(e){T.err='Could not read the image. '+e.message}T.busy=false;paint()}
+async function vT2I(){keep();const o=T.opts;let p=(o.vip||'').trim();if(!p){toast('Describe the picture first');return}if(T.busy)return;T.busy=true;T.err='';paint();
+  try{if(/[^\x00-\x7f]/.test(p)){try{p=(await gemini([{role:'user',parts:[{text:'Translate to English for an image generator. Return only the translation:\n'+p}]}],'You are a translator.')).trim()}catch{}}
+    const d={Vertical:[768,1344],Horizontal:[1344,768],Square:[1024,1024]}[o.visz||'Square'];T.viu=`https://image.pollinations.ai/prompt/${encodeURIComponent(p+', '+(o.vist||'Realistic photo'))}?width=${d[0]}&height=${d[1]}&nologo=true&seed=${Date.now()%99999}`;addLog('Image: '+p.slice(0,40))}
+  catch(e){T.err=e.message}T.busy=false;paint()}
+async function vMultiRun(){keep();const o=T.opts,t=(T.vtxt||'').trim();if(!t||T.busy)return;const n1=(o.m1n||'Rafi').trim(),n2=(o.m2n||'Mina').trim();if(!n1||!n2||n1===n2){toast('Give the two speakers different names');return}
+  const pv=c=>{const[i,f]=(c||'3-0').split('-').map(Number),A=VAGE[i]||VAGE[3];return{v:A[3+f],d:A[1+f]}},p1=pv(o.m1c||'3-0'),p2=pv(o.m2c||'3-1'),lines=t.split(/\n+/).map(s=>s.trim()).filter(Boolean),bad=lines.find(l=>!l.startsWith(n1+':')&&!l.startsWith(n2+':'));
+  if(bad){T.err=`Every line must start with "${n1}:" or "${n2}:". Check this line: ${bad.slice(0,50)}`;paint();return}
+  const gs=[];let cur=[],len=0;lines.forEach(l=>{if(cur.length&&len+l.length>900){gs.push(cur);cur=[];len=0}cur.push(l);len+=l.length});if(cur.length)gs.push(cur);
+  T.busy=true;T.err='';paint();const parts=[];let rate=24000;
+  try{const cfg=[{multiSpeakerVoiceConfig:{speakerVoiceConfigs:[{speaker:n1,voiceConfig:{prebuiltVoiceConfig:{voiceName:p1.v}}},{speaker:n2,voiceConfig:{prebuiltVoiceConfig:{voiceName:p2.v}}}]}}];
+    for(const g of gs){const one=g.every(l=>l.startsWith(n1+':'))?p1:g.every(l=>l.startsWith(n2+':'))?p2:null;
+      const r=one?await vTry(`Say as ${one.d}: `+g.map(l=>l.slice(l.indexOf(':')+1).trim()).join(' '),vCfg(one.v)):await vTry(`Read this conversation aloud naturally. ${n1} is ${p1.d}. ${n2} is ${p2.d}. Each person keeps their own voice.\n`+g.join('\n'),cfg);parts.push(vu8(r.data));rate=r.rate}
+    vSetPcm(vcat(parts),rate);T.vfinal=t;addLog('Made a conversation')}catch(e){T.err='Could not make the conversation. '+e.message}T.busy=false;paint()}
+/* files: segments, formats, zip */
+function vSegsFrom(text,dur){const parts=[];text.split(/\n+/).forEach(l=>(l.match(/[^.!?।؟。！？]+[.!?।؟。！？]*/g)||[]).map(s=>s.trim()).filter(Boolean).forEach(s=>{if(s.length<=80)parts.push(s);else{let c='';s.split(' ').forEach(w=>{if(c&&(c+' '+w).length>80){parts.push(c);c=w}else c=c?c+' '+w:w});if(c)parts.push(c)}}));
+  const tot=parts.reduce((a,s)=>a+s.length,0)||1,D=dur>0?dur:Math.max(1,tot/14);let t=0;return parts.map(s=>{const d=D*s.length/tot,x={s:t,e:t+d,t:s};t+=d;return x})}
+function vParseSrt(s){const re=/(\d+):(\d\d):(\d\d)[,.](\d{1,3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{1,3})[^\n]*\n([\s\S]*?)(?=\n\s*\n|$)/g,out=[],tt=(h,m,x,ms)=>(+h)*3600+(+m)*60+(+x)+(+ms.padEnd(3,'0'))/1000;let m;s=s.replace(/\r/g,'');
+  while((m=re.exec(s)))out.push({s:tt(m[1],m[2],m[3],m[4]),e:tt(m[5],m[6],m[7],m[8]),t:m[9].replace(/<[^>]+>/g,'').replace(/\n/g,' ').trim()});return out.filter(x=>x.t)}
+function vGetSegs(txt){const n=s=>s.replace(/\s+/g,' ').trim();if(T.vsegs&&n(T.vsegs.map(x=>x.t).join(' '))===n(txt.replace(/\n/g,' ')))return T.vsegs;return vSegsFrom(txt,T.audio&&T.adur&&n(T.vfinal||'')===n(txt)?T.adur:0)}
+const vts=(t,c)=>{const ms=Math.round(t*1000),p=(n,l=2)=>String(n).padStart(l,'0');return `${p(Math.floor(ms/36e5))}:${p(Math.floor(ms%36e5/6e4))}:${p(Math.floor(ms%6e4/1e3))}${c}${p(ms%1e3,3)}`};
+function vBuild(f,g,txt){const q=s=>'"'+s.replace(/"/g,'""')+'"',x=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);
+  switch(f){case'txt':return txt;
+  case'srt':return g.map((s,i)=>`${i+1}\n${vts(s.s,',')} --> ${vts(s.e,',')}\n${s.t}\n`).join('\n');
+  case'vtt':return 'WEBVTT\n\n'+g.map(s=>`${vts(s.s,'.')} --> ${vts(s.e,'.')}\n${s.t}\n`).join('\n');
+  case'lrc':return g.map(s=>`[${String(Math.floor(s.s/60)).padStart(2,'0')}:${(s.s%60).toFixed(2).padStart(5,'0')}]${s.t}`).join('\n');
+  case'json':return JSON.stringify({text:txt,segments:g.map((s,i)=>({id:i+1,start:+s.s.toFixed(3),end:+s.e.toFixed(3),text:s.t}))},null,2);
+  case'csv':return '\ufeffid,start,end,text\n'+g.map((s,i)=>`${i+1},${s.s.toFixed(3)},${s.e.toFixed(3)},${q(s.t)}`).join('\n');
+  case'md':return '# Transcript\n\n'+g.map(s=>`- **${vts(s.s,'.').slice(0,8)}** ${s.t}`).join('\n')+'\n';
+  case'html':return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Transcript</title></head><body>${g.map(s=>`<p>${x(s.t)}</p>`).join('\n')}</body></html>`;
+  case'doc':return `\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"></head><body>${txt.split(/\n+/).map(l=>`<p>${x(l)}</p>`).join('')}</body></html>`;
+  case'rtf':return '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\f0\\fs28 '+txt.replace(/[\\{}]/g,m=>'\\'+m).replace(/\r?\n/g,'\\par\n').replace(/[^\x00-\x7f]/g,c=>{const n=c.charCodeAt(0);return '\\u'+(n>32767?n-65536:n)+'?'})+'}';
+  case'xml':return `<?xml version="1.0" encoding="UTF-8"?>\n<transcript>\n${g.map((s,i)=>`  <segment id="${i+1}" start="${s.s.toFixed(3)}" end="${s.e.toFixed(3)}">${x(s.t)}</segment>`).join('\n')}\n</transcript>`}}
+function vCRC(u){const t=vCRC.t||(vCRC.t=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0}));let r=-1;for(let i=0;i<u.length;i++)r=t[(r^u[i])&255]^(r>>>8);return(r^-1)>>>0}
+function vZip(files){const enc=new TextEncoder(),loc=[],cen=[];let off=0;
+  files.forEach(([n,d])=>{const nb=enc.encode(n),crc=vCRC(d),h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nb.length,true);loc.push(new Uint8Array(h.buffer),nb,d);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+d.length});
+  const cs=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);return new Blob([...loc,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+function vSave(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function vConvert(){keep();const o=T.opts,txt=(o.cvtxt||'').trim();if(!txt){toast('Add some text first');return}const f=o.vfmt||'srt',g=vGetSegs(txt),enc=new TextEncoder(),nm=(o.vfn||'my-voice').replace(/[^\w\u0980-\u09FF-]+/g,'_')||'my-voice';let blob;
+  if(f==='zip'){const fl=VMETA.filter(m=>m[1]!=='zip').map(m=>[nm+'.'+m[1],enc.encode(vBuild(m[1],g,txt))]);if(T.abytes)fl.push([nm+'.'+(T.aext||'wav'),T.abytes]);blob=vZip(fl);T.cvprev='ZIP file with '+fl.length+' files:\n'+fl.map(x=>x[0]).join('\n')}
+  else{const s=vBuild(f,g,txt);blob=new Blob([s],{type:VMETA.find(m=>m[1]===f)[2]+';charset=utf-8'});T.cvprev=s}
+  vSave(blob,nm+'.'+f);paint();toast('Saved '+nm+'.'+f)}
+$('#tool').addEventListener('click',e=>{const el=e.target.closest('[data-x]');if(!el||T.id!=='voice')return;const a=el.dataset.x,k=el.dataset.k2;
+  if(a==='vtab'){keep();T.vtab=k;T.err='';paint()}else if(a==='vrec2'){keep();vRec2()}
+  else if(a==='vstt')vSTT();else if(a==='vsts')vSTS();else if(a==='vi2t')vI2T();else if(a==='vt2i')vT2I();else if(a==='vmulti')vMultiRun();else if(a==='vcvgo')vConvert();
+  else if(a==='vcvuse'){keep();T.opts.cvtxt=k==='Voice text'?(T.vfinal||T.vtxt||''):k==='Transcript'?(T.opts.sttout||''):(T.opts.i2tout||'');paint()}
+  else if(a==='vcopy'){keep();navigator.clipboard.writeText(T.opts[k]||'').then(()=>toast('Copied')).catch(()=>toast('Could not copy'))}
+  else if(a==='vuse'){keep();T.vtxt=T.opts[k]||'';T.vtab='tts';paint()}
+  else if(a==='vtocv'){keep();T.opts.cvtxt=T.opts[k]||'';T.vtab='conv';paint()}
+  else if(a==='vdlimg')fetch(T.viu).then(r=>r.blob()).then(b=>vSave(b,'image.png')).catch(()=>window.open(T.viu,'_blank'))});
+$('#tool').addEventListener('change',e=>{if(T.id!=='voice')return;const t=e.target,f=t.files&&t.files[0];
+  if(t.id==='vsrcf'){keep();vSetSrc(f);paint()}else if(t.id==='vimgf'){keep();T.vimg=f||null;T.vimgu=f?URL.createObjectURL(f):'';paint()}
+  else if(t.id==='vcvf'&&f){keep();f.text().then(s=>{const g=/-->/.test(s)?vParseSrt(s):[];T.opts.cvtxt=g.length?g.map(x=>x.t).join('\n'):s;if(g.length)T.vsegs=g;paint()})}});
+
 
 applyTheme();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
