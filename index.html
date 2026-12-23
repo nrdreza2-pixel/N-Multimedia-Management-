@@ -488,11 +488,12 @@ function vmView(){const o=T.opts=T.opts||{},V=vm(),P=vparams(o);o.vratio=P.ratio
   ${vmScript(V)}
   <div class="card"><h4>3. Look and sound</h4>
   <label class="mu">Cards on top and bottom</label>${sel('vlay',['Explainer card','Colour cards','Floating cards','Top card only','Full screen'],'Explainer card')}<p class="mu">Explainer, Colour and Floating cards put a title card on top and a call-to-action card at the bottom. Top card only keeps just the title. Full screen turns the cards off.</p>
+  <label class="mu">Title on top (Full screen layout)</label>${sel('vttl',['First 5 seconds','First 3 seconds','First 8 seconds','All the time','Off'],'First 5 seconds')}
   <label class="mu">Subtitles</label>${sel('vsubs',['Subtitles on','Subtitles off'],'Subtitles on')}
   <label class="mu">Subtitle style</label>${sel('vcap',['Yellow box','Colourful boxes','Colourful words','Word highlight','White with outline','Accent colour box'],'Yellow box')}
   <label class="mu">Theme</label>${sel('vthm',['Light','Dark'],'Light')}
   <label class="mu">Colour</label>${sel('vacc',Object.keys(VACC),'Rose')}
-  <label class="mu">Quality</label>${sel('vq',[['Standard','Standard (lighter file)'],['HD','HD (bigger file)']],'Standard')}
+  <label class="mu">Video quality</label>${sel('vq',[['480p','480p · smallest file, fastest'],['720p','720p · sharp, recommended'],['1080p','1080p · sharpest, big file, slower on phones']],'720p')}<p class="mu">This is the shorter side of the video. A 9:16 video at 1080p is 1080×1920, and a 16:9 video at 1080p is 1920×1080.</p>
   <label class="mu">Pictures</label>${sel('vpic',['Real photos (free)','My pictures','No pictures (motion graphics)'],'Real photos (free)')}
   ${pic==='My pictures'?`<input type="file" id="vimgs" accept="image/*" multiple><p class="mu">${V.up.length?V.up.length+' picture'+(V.up.length>1?'s':'')+' added, used in order and repeated if needed. ':'Pick the pictures for your scenes. '}${V.up.length?'<button class="chip" data-x="vmclr">Clear</button>':''}</p>`:''}
   ${pic.startsWith('Real')?'<p class="mu">Real photos are searched on Wikimedia, Wikipedia, Openverse, NASA and the Met Museum, plus Pexels, Pixabay and Unsplash if you add free keys in Settings. A scene with no photo found becomes an animated colour scene.</p>':''}
@@ -587,13 +588,13 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
   let wl=null;try{wl=await navigator.wakeLock?.request('screen')}catch{}
   const notes=[];
   try{
-    const ratio=P.ratio,q=o.vq==='HD'?2:0,W=VR[ratio][q],H=VR[ratio][q+1],u=Math.min(W,H)/540,pt=H>=W;
+    const ratio=P.ratio,[W,H]=vDims(ratio,o.vq),q=vBits(W,H),u=Math.min(W,H)/540,pt=H>=W;
     const mode=o.vvoice||'Gemini voice',pic=o.vpic||'Real photos (free)',n0=sc.scenes.length;
     try{const smp=(sc.title+' '+sc.scenes.map(s=>s.narration).join(' ')).slice(0,600);await document.fonts.load('700 30px "Hind Siliguri"',smp)}catch{}
     /* 1 pictures */
     let imgs=new Array(n0).fill(null),failed=0;
     if(pic==='My pictures'){if(V.up.length)imgs=sc.scenes.map((_,i)=>V.up[i%V.up.length]);else notes.push('No pictures were added, so animated colour scenes were used.')}
-    else if(pic.startsWith('Real')){let k=0,dn=0;const [iw,ih]=VIMG[ratio],seed=Date.now()%9000;
+    else if(pic.startsWith('Real')){let k=0,dn=0;const [iw,ih]=vImgSize(ratio,W,H),seed=Date.now()%9000;
       const run=async()=>{while(k<n0){if(V.cancel)return;const i=k++,s=sc.scenes[i];imgs[i]=await vPhoto(s,iw,ih,V);dn++;if(!imgs[i])failed++;vstat('Making pictures '+dn+' of '+n0+'…')}};
       vstat('Making pictures 0 of '+n0+'…');await Promise.all([run(),run()]);if(V.cancel)throw new Error('Stopped');
       if(failed)notes.push(failed+' picture'+(failed>1?'s':'')+' could not be made, so animated colour scenes were used there.')}
@@ -612,22 +613,22 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
     const scenes=sc.scenes.slice(0,n);
     /* 3 canvas */
     vstat('Preparing the video…');
-    const dark=(o.vthm||'Light')==='Dark',acc=VACC[o.vacc||'Rose'],hue=VHUE[o.vacc||'Rose'],lay=o.vlay||'Explainer card',full=lay==='Full screen',topOnly=lay==='Top card only',flt=lay==='Floating cards',col=lay==='Colour cards',bot=!full&&!topOnly,subsOn=(o.vsubs||'Subtitles on')!=='Subtitles off',capMode=o.vcap||'Yellow box',name=(o.vname||'').trim();
+    const dark=(o.vthm||'Light')==='Dark',acc=VACC[o.vacc||'Rose'],hue=VHUE[o.vacc||'Rose'],lay=o.vlay||'Explainer card',full=lay==='Full screen',topOnly=lay==='Top card only',flt=lay==='Floating cards',col=lay==='Colour cards',bot=!full&&!topOnly,subsOn=(o.vsubs||'Subtitles on')!=='Subtitles off',capMode=o.vcap||'Yellow box',ttlOpt=o.vttl||'First 5 seconds',ttlDur=ttlOpt==='All the time'?Infinity:ttlOpt==='Off'?0:(parseInt(ttlOpt.replace(/\D/g,''),10)||5),name=(o.vname||'').trim();
     const bg=dark?'#0f1220':'#ffffff',ink=dark?'#ffffff':'#111111',mut=dark?'#9aa3c2':'#666666';
     const [thr,bhr]=ratio==='9:16'?[.22,.17]:ratio==='16:9'?[.21,.14]:[.2,.15],TH=Math.round(H*thr),BH=Math.round(H*bhr);
     const mg=14*u,gp=12*u,R=full?{x:0,y:0,w:W,h:H,r:0}:topOnly?{x:0,y:TH,w:W,h:H-TH,r:0}:flt?{x:mg,y:TH+gp,w:W-2*mg,h:H-TH-BH-2*gp,r:26*u}:{x:0,y:TH,w:W,h:H-TH-BH,r:0},capBottom=bot?R.y+R.h-18*u:H*(pt?(ratio==='1:1'?.88:.8):.92);
     const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.direction=rtl?'rtl':'ltr';return[c,g]};
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.direction=rtl?'rtl':'ltr';
-    const [under,ug]=mk(),[over,og]=mk(),[ctaC,cg]=mk();
+    const [under,ug]=mk(),[over,og]=mk(),[overT,ogT]=mk(),[ctaC,cg]=mk();
     const titleAt=(g,cx,cy,w,h,ink2,ac2)=>{const tf=vFit(g,sc.title,sc.hl,w,h,(pt?40:34)*u,pt?3:2,rtl);vDraw(g,tf.ln,cx,cy,tf.sz,ink2,ac2)};
     const ctaAt=(g,cx,cy,w,h,ink2,ac2)=>{const cf=vFit(g,sc.cta,sc.cta_hl,w,h,(pt?36:30)*u,2,rtl);vDraw(g,cf.ln,cx,cy,cf.sz,ink2,ac2)};
     const nameAt=(g,y,c2)=>{g.font=`600 ${20*u}px ${VFF}`;g.fillStyle=c2;g.textAlign='center';g.textBaseline='middle';g.fillText(name,W/2,y)};
     const ctaBar=()=>{cg.fillStyle='rgba(0,0,0,.72)';cg.fillRect(0,H-BH-10*u,W,BH+10*u);cg.fillStyle=acc;cg.fillRect(0,H-BH-10*u,W,4*u);
       const cf=vFit(cg,sc.cta,sc.cta_hl,W-56*u,BH-(name?30:14)*u,(pt?34:28)*u,2,rtl);vDraw(cg,cf.ln,W/2,H-BH/2-(name?8*u:0),cf.sz,'#fff',acc);if(name)nameAt(cg,H-14*u,'#ddd')};
     if(full){ug.fillStyle='#000';ug.fillRect(0,0,W,H);
-      let g1=og.createLinearGradient(0,0,0,H*.3);g1.addColorStop(0,'rgba(0,0,0,.78)');g1.addColorStop(1,'rgba(0,0,0,0)');og.fillStyle=g1;og.fillRect(0,0,W,H*.3);
+      let g1=ogT.createLinearGradient(0,0,0,H*.3);g1.addColorStop(0,'rgba(0,0,0,.78)');g1.addColorStop(1,'rgba(0,0,0,0)');ogT.fillStyle=g1;ogT.fillRect(0,0,W,H*.3);
       let g2=og.createLinearGradient(0,H*.55,0,H);g2.addColorStop(0,'rgba(0,0,0,0)');g2.addColorStop(1,'rgba(0,0,0,.7)');og.fillStyle=g2;og.fillRect(0,H*.55,W,H*.45);
-      const tf=vFit(og,sc.title,sc.hl,W-56*u,H*.17,(pt?38:32)*u,2,rtl);vDraw(og,tf.ln,W/2,H*.1,tf.sz,'#fff',acc);ctaBar()}
+      const tf=vFit(ogT,sc.title,sc.hl,W-56*u,H*.17,(pt?38:32)*u,2,rtl);vDraw(ogT,tf.ln,W/2,H*.1,tf.sz,'#fff',acc);ctaBar()}
     else if(col){ug.fillStyle=bg;ug.fillRect(0,0,W,H);
       const band=(y0,h0)=>{const g=ug.createLinearGradient(0,y0,W,y0+h0);g.addColorStop(0,acc);g.addColorStop(1,`hsl(${(hue+42)%360},74%,${dark?32:46}%)`);ug.fillStyle=g;ug.fillRect(0,y0,W,h0)};band(0,TH);band(H-BH,BH);
       titleAt(ug,W/2,TH/2+3*u,W-56*u,TH-26*u,'#fff','#111827');ctaAt(ug,W/2,H-BH/2-(name?9*u:0),W-56*u,BH-(name?36:20)*u,'#fff','#111827');if(name)nameAt(ug,H-15*u,'rgba(255,255,255,.9)');
@@ -649,7 +650,7 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
     const scene=(i,p,t,al)=>{x.globalAlpha=al;const im=imgs[i];if(im){const z=1.06+.08*(i%2?1-p:p),iw=im.width,ih=im.height,s=Math.max(R.w/iw,R.h/ih)*z,w=iw*s,h=ih*s;x.drawImage(im,R.x+(R.w-w)/2+(i%3-1)*(p-.5)*R.w*.04,R.y+(R.h-h)/2,w,h)}else gfx(i,t);x.globalAlpha=1};
     const draw=t=>{x.globalAlpha=1;x.drawImage(under,0,0);let i=0;while(i<n-1&&t>=starts[i+1])i++;const tin=t-starts[i],p=Math.min(1,Math.max(0,tin/durs[i]));
       x.save();vRR(x,R.x,R.y,R.w,R.h,R.r||0);x.clip();if(i>0&&tin<.5)scene(i-1,1,t,1);scene(i,p,t,i>0?Math.min(1,Math.max(0,tin/.5)):1);x.restore();
-      if(full||topOnly){if(full)x.drawImage(over,0,0);const ca=Math.min(1,Math.max(0,(t-(total-4.5))/.6));if(ca>0){x.globalAlpha=ca;x.drawImage(ctaC,0,0);x.globalAlpha=1}}
+      if(full||topOnly){if(full){x.drawImage(over,0,0);const ta=ttlDur===Infinity?1:ttlDur<=0?0:Math.max(0,Math.min(1,t/.3,(ttlDur-t)/.5));if(ta>0){x.globalAlpha=ta;x.drawImage(overT,0,0);x.globalAlpha=1}}const ca=Math.min(1,Math.max(0,(t-(total-4.5))/.6));if(ca>0){x.globalAlpha=ca;x.drawImage(ctaC,0,0);x.globalAlpha=1}}
       if(subsOn){x.font=`700 ${capSz}px ${VFF}`;let pi=0;for(const f of phr){if(t>=f.t0&&t<f.t1){vCap2(x,f.lines,W/2,capBottom,capSz,Math.min(1,(t-f.t0)/.15+.001),capMode,(t-f.t0)/Math.max(.01,f.t1-f.t0),pi,acc);break}pi++}}
       x.fillStyle=dark?'#2a3150':'#d9d9de';x.fillRect(0,0,W,6*u);x.fillStyle=acc;x.fillRect(0,0,W*Math.min(1,t/total),6*u)};
     draw(0);
@@ -662,7 +663,7 @@ async function vmMake(){keep();vsync();const V=vm();if(V.busy)return;const o=T.o
     if(mus){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=mus;s.loop=true;g.gain.value=.12;s.connect(g);g.connect(dest);g.connect(ac.destination);s.start(t0)}
     const cs=cv.captureStream(30),stream=new MediaStream([...cs.getVideoTracks(),...dest.stream.getAudioTracks()]);
     const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'],mt=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
-    const rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:q?3500000:1800000,audioBitsPerSecond:128000},mt?{mimeType:mt}:{})),ch=[];rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)ch.push(ev.data)};const stopped=new Promise(r=>{rec.onstop=r});
+    const rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:q,audioBitsPerSecond:128000},mt?{mimeType:mt}:{})),ch=[];rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)ch.push(ev.data)};const stopped=new Promise(r=>{rec.onstop=r});
     vstat('Recording… 0:00 / '+mmss(total));rp();const lv=$('#vlive');if(lv&&T.vm===V){lv.innerHTML='';cv.style.cssText='max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:12px';lv.appendChild(cv)}
     rec.start(1000);
     await new Promise(res=>{let fin=false,last=0,lastS=-1;
@@ -796,7 +797,7 @@ function vMux(W,H,avcC,vs,kf,asc,au,SR){
   return new Blob([new Uint8Array(ft),new Uint8Array(moov(o1,o1+vb)),new Uint8Array([...u32(8+vb+ab),...cc('mdat')]),...vs,...au],{type:'video/mp4'})}
 async function vFast(o){const{cv,draw,total,W,H,q,V,vstat,voice,mus,LEAD}=o;
   if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData&&window.OfflineAudioContext))return null;
-  const SR=48000,fps=30,N=Math.ceil(total*fps),vc={codec:'avc1.42001F',width:W,height:H,bitrate:total>240?(q?2.4e6:1.5e6):(q?4e6:2.5e6),framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac2={codec:'mp4a.40.2',sampleRate:SR,numberOfChannels:1,bitrate:96000};
+  const SR=48000,fps=30,N=Math.ceil(total*fps),vc={codec:'avc1.'+vLvl(W,H),width:W,height:H,bitrate:Math.round(q*(total>240?.75:1)),framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac2={codec:'mp4a.40.2',sampleRate:SR,numberOfChannels:1,bitrate:96000};
   const s1=await VideoEncoder.isConfigSupported(vc).catch(()=>({})),s2=await AudioEncoder.isConfigSupported(ac2).catch(()=>({}));if(!s1.supported||!s2.supported)return null;
   let err=null;const D=d=>d?(d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength)):null;
   const lv=$('#vlive');if(lv){lv.innerHTML='';cv.style.cssText='max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:12px';lv.appendChild(cv)}
@@ -994,7 +995,7 @@ function shDraw(x,v,c,o,pts,sub,t,st){const TH=170,BH=110,AH=c.height-TH-BH,vw=v
   const g=sub.find(a=>t>=a.s&&t<=a.e);if(g){x.font='900 32px sans-serif';x.lineWidth=7;x.strokeStyle='#000';x.fillStyle='#fff';const L=wrapT(x,g.t,c.width-70);L.forEach((l,i)=>{const y=TH+AH-34-(L.length-1-i)*40;x.strokeText(l,c.width/2,y);x.fillText(l,c.width/2,y)})}
   x.fillStyle='#111';x.font='900 40px sans-serif';const L=wrapT(x,(o.hook||'').toUpperCase(),c.width-60);L.forEach((l,i)=>x.fillText(l,c.width/2,70+i*46-(L.length-1)*14));
   x.fillStyle='#e11d48';x.fillRect(0,TH-6,c.width,6);x.fillStyle='#111';x.font='800 32px sans-serif';x.fillText(o.name||'',c.width/2,c.height-BH+48);x.fillStyle='#666';x.font='600 22px sans-serif';x.fillText(o.handle||'',c.width/2,c.height-BH+84)}
-async function encInit(cv,W,H){const fps=30,vc={codec:'avc1.42001F',width:W,height:H,bitrate:2.5e6,framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:1,bitrate:96000};
+async function encInit(cv,W,H){const fps=30,vc={codec:'avc1.'+vLvl(W,H),width:W,height:H,bitrate:Math.max(2.5e6,Math.round(W*H*30*.11)),framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:1,bitrate:96000};
   if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData))return null;
   const a=await VideoEncoder.isConfigSupported(vc).catch(()=>({})),b=await AudioEncoder.isConfigSupported(ac).catch(()=>({}));if(!a.supported||!b.supported)return null;
   const D=d=>d?(d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength)):null;let err=null,avcC=null;const vs=[],kf=[],ve=new VideoEncoder({output:(c,m)=>{const x=new Uint8Array(c.byteLength);c.copyTo(x);vs.push(x);if(c.type==='key')kf.push(vs.length);const d=D(m&&m.decoderConfig&&m.decoderConfig.description);if(d&&d.length)avcC=d},error:e=>{err=e}});ve.configure(vc);
@@ -1218,7 +1219,7 @@ function fitChars(s,max){if(s.length<=max)return s;let body=s,tail='';const m=s.
 function fitTags(a,max){const out=[];let n=0;for(const g of a){const c=g.length+(/\s/.test(g)?2:0)+(out.length?1:0);if(n+c>max)break;out.push(g);n+=c}return out}
 
 /* platforms: name, icon, upload page, style, limits {tl title, dl description, db = limit is in bytes}. */
-const PF=[['YouTube','▶','https://www.youtube.com/upload','a click-worthy, keyword rich title; a description that opens with two strong lines, then the key points, a call to action and hashtags at the end',{tl:100,dl:5000,db:1,tg:500}],
+const PF=[['YouTube','▶','https://www.youtube.com/upload','a click-worthy, keyword rich title; a description that opens with two strong lines, then the key points, a call to action and hashtags at the end',{tl:100,dl:5000,tg:500}],
 ['TikTok','♪','https://www.tiktok.com/upload','a caption that opens with a hook and ends with 3 to 6 hashtags (put it in desc, title can be empty)',{tl:100,dl:2200}],
 ['Instagram','◎','https://www.instagram.com/','a hook line, a caption with short lines and 10 to 15 hashtags',{tl:80,dl:2200}],
 ['Facebook','f','https://www.facebook.com/reels/create','a friendly, engaging post with a hook, a question that invites comments and 3 to 6 hashtags',{tl:100,dl:60000}],
@@ -1226,45 +1227,51 @@ const PF=[['YouTube','▶','https://www.youtube.com/upload','a click-worthy, key
 ['X','𝕏','https://x.com/compose/post','one post with 2 hashtags (put it in desc, title empty)',{tl:0,dl:280}],
 ['Bilibili China','B','https://member.bilibili.com/platform/upload/video/frame','Simplified Chinese: a catchy title, a description and tags',{tl:80,dl:2000,tg:200}],
 ['Bilibili International','B','https://www.bilibili.tv/','English: a title, a description and tags',{tl:100,dl:2000,tg:200}]];
-const PLEN=[['auto','Auto'],['short','Short'],['medium','Medium'],['long','Long · 1000+ words']];
+const PLEN=[['auto','Auto'],['short','Short'],['medium','Medium'],['long','Long · fills the 5,000 limit']];
 const PTL={0:[85,100],1:[40,100],2:[40,80],3:[60,100],4:[70,100],5:[0,0],6:[30,80],7:[70,100]};
 const PWC={5:[15,40],4:[40,110],1:[50,160],2:[120,280],6:[250,450],7:[250,450]};
 const packLenOf=d=>d>=180?'long':d>=60?'medium':'short';
-function packWords(t,len){const b={short:[50,110],medium:[200,350],long:[1000,1500]}[len],c=PWC[t];return c?[Math.min(b[0],c[0]),Math.min(b[1],c[1])]:b}
-async function gtext(p,sys,mt,temp){return(await gemini([{role:'user',parts:[{text:p}]}],sys||'You write social media copy. No preamble.',{generationConfig:{maxOutputTokens:mt||8192,temperature:temp==null?.7:temp}})).trim()}
+const CAP_ALL=5000;
+/* every description, with its hashtags and image links, must fit in 5,000 characters (the YouTube limit) */
+function packClean(s){const ls=String(s||'').replace(/\r/g,'').split('\n'),k=ls.findIndex(l=>/^\s*[*_#>\-\s]*(final check|word count|wait[,.! ]|self[- ]correction|let me (count|check|re)|draft\s*\d|constraint check|check on word|note:|\(word count)/i.test(l));return(k>0?ls.slice(0,k):ls).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
+function fitBody(s,max){if(s.length<=max)return s;const bl=s.split(/\n{2,}/);while(bl.length>2&&bl.join('\n\n').length>max)bl.splice(Math.floor(bl.length/2),1);let o=bl.join('\n\n');if(o.length>max){let a='';for(const q of o.split(/(?<=[.!?।。])\s+/)){if((a?a.length+1:0)+q.length>max)break;a+=(a?' ':'')+q}o=a||o.slice(0,max)}return o}
+const packBudget=(t,tailChars)=>Math.max(120,Math.min(PF[t][4].dl,CAP_ALL)-40-tailChars);
+function packWords(t,len,bodyChars){const cjk=t===6,bw=cjk?bodyChars:Math.floor(bodyChars/6.2);let base=len==='long'?[Math.floor(bw*.7),Math.floor(bw*.9)]:({short:[50,110],medium:[200,350]})[len];
+  if(len!=='long'){const c=PWC[t],k=cjk?1.8:1;if(c)base=[Math.min(base[0],Math.round(c[0]*k)),Math.min(base[1],Math.round(c[1]*k))];else if(cjk)base=base.map(v=>Math.round(v*k))}
+  return[Math.max(10,Math.min(base[0],bw)),Math.max(20,Math.min(base[1],bw))]}
+async function gtext(p,sys,mt,temp){return(await gemini([{role:'user',parts:[{text:p}]}],sys||'You output only valid JSON.',{generationConfig:{maxOutputTokens:mt||8192,temperature:temp==null?.7:temp,responseMimeType:'application/json'}})).trim()}
 function pj(t){try{return JSON.parse(t)}catch{const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))}}
-async function packLong(c,meta,lang,cjk,stat,plat){
-  const ol=(meta.outline||[]).map(x=>String(x).trim()).filter(Boolean).slice(0,7);while(ol.length<6)ol.push('More things worth knowing');
+async function packLong(c,meta,lang,stat,plat,target){
+  const N=Math.max(3,Math.min(7,Math.round(target/120)));let ol=(meta.outline||[]).map(x=>String(x).trim()).filter(Boolean).slice(0,N);while(ol.length<N)ol.push('More things worth knowing');
   const gr=[];for(let i=0;i<ol.length;i+=2)gr.push(ol.slice(i,i+2));
-  const ctx=`Video title: ${c.title||meta.title}\nWhat the video says:\n${(c.topic||'').slice(0,9000)}`,done=[],txt=[];
-  for(let g=0;g<gr.length;g++){stat(`Writing the description… part ${g+1} of ${gr.length}`);
-    const first=g===0,last=g===gr.length-1,per=150,want=gr[g].length*per+(first?130:0)+(last?110:0);
-    const p=`${ctx}\n\nWrite one part of a long description for ${plat} in ${lang}. About ${want} words in total.\n${first?'Start with an opening paragraph of about 120 words that hooks the reader and says what the video covers and why it is worth watching. Give it no heading.\n':''}Then write these sections, about ${per} words each. Put each heading on its own line, starting with "### ": ${gr[g].map((h,i)=>(i+1)+'. '+h).join('; ')}.\n${last?'Finish with a closing paragraph of about 100 words that invites the viewer to like, comment, share and follow or subscribe. Give it no heading.\n':''}Rules: plain text, no markdown except the ### headings, no hashtags, do not repeat what earlier parts covered (${done.join('; ')||'nothing yet'}). Use only facts from the video text or well known facts. Do not invent numbers, names or quotes.`;
-    let part=await gtext(p,'You write clear, natural video descriptions. No preamble.');
-    if(wc(part,cjk)<want*.7){stat(`Making part ${g+1} longer…`);try{const q=await gtext(`${ctx}\n\nThe text below is too short. Rewrite it with about ${want} words, adding concrete detail that is in the video text. Keep the same "### " headings. Return only the text.\n\nTEXT:\n${part}`,'You write clear, natural video descriptions. No preamble.');if(wc(q,cjk)>wc(part,cjk))part=q}catch(e){if(e.message==='NOKEY')throw e}}
-    txt.push(part);done.push(...gr[g])}
-  return txt.join('\n\n').replace(/^\s*#{2,4}\s*(.+)$/gm,'■ $1')}
-async function packWrite(c,t,len,stat){stat=stat||(()=>{});const p=PF[t],cjk=t===6,lang=t===6?'Simplified Chinese':t===7?'English':'the same language as the video text',[tn,tx]=PTL[t],[w0,w1]=packWords(t,len),
-  eff=(t===0||t===3)?len:len==='long'?'medium':len,topic=(c.topic||'').slice(0,12000),
-  unit=cjk?'characters':'words',lo=cjk?Math.round(w0*1.8):w0,hi=cjk?Math.round(w1*2):w1;
-  const hn=t===5?'2':t===1?'3 to 6':t===2?'10 to 15':t===0&&len==='long'?'12 to 15':'5 to 10';
+  const intro=Math.round(target*.14),outro=Math.round(target*.1),per=Math.max(50,Math.round((target-intro-outro)/N)),
+    ctx=`Video title: ${c.title||meta.title}\nWhat the video says:\n${(c.topic||'').slice(0,9000)}`,done=[],blocks=[];
+  for(let g=0;g<gr.length;g++){stat(`Writing the description… part ${g+1} of ${gr.length}`);const first=g===0,last=g===gr.length-1;
+    const p=`${ctx}\n\nWrite one part of a description for ${plat} in ${lang}.\nReturn JSON only: {${first?'"intro":"",':''}"sections":[{"h":"","t":""}]${last?',"closing":""':''}}\n${first?`- intro: about ${intro} words that hook the reader and say what the video covers and why it is worth watching.\n`:''}- sections: exactly these ${gr[g].length}, in this order, each with a short heading in "h" and about ${per} words in "t": ${gr[g].map((h,i)=>(i+1)+'. '+h).join('; ')}.\n${last?`- closing: about ${outro} words that invite the viewer to like, comment, share and follow or subscribe.\n`:''}Rules: plain text only, no markdown, no hashtags, no notes, no word counts, nothing outside the JSON. Do not repeat what earlier parts covered (${done.join('; ')||'nothing yet'}). Use only facts from the video text or well known facts. Do not invent numbers, names or quotes.`;
+    const j=pj(await gtext(p,'You output only valid JSON.',8192,.7));
+    if(first&&j.intro)blocks.push(packClean(j.intro));
+    (j.sections||[]).forEach(z=>{if(z&&z.t)blocks.push('■ '+String(z.h||'').trim()+'\n'+packClean(z.t))});
+    if(last&&j.closing)blocks.push(packClean(j.closing));done.push(...gr[g])}
+  return blocks.filter(Boolean).join('\n\n')}
+async function packWrite(c,t,len,stat){stat=stat||(()=>{});const p=PF[t],L=p[4],cjk=t===6,lang=t===6?'Simplified Chinese':t===7?'English':'the same language as the video text',[tn,tx]=PTL[t],topic=(c.topic||'').slice(0,12000),
+  refs=[...new Set((c.refs||[]).filter(u=>/^https?:/.test(u)))].slice(0,10),refBlock=refs.length&&t!==5&&t!==1&&t!==2&&t!==4?'\n\nImage sources:\n'+refs.join('\n'):'',
+  hn=t===5?'2':t===1?'3 to 6':t===2?'10 to 15':t===0&&len==='long'?'12 to 15':'5 to 10',reserve=refBlock.length+(t>5?0:t===5?40:len==='long'?250:170),
+  bodyChars=packBudget(t,reserve),[lo,hi]=packWords(t,len,bodyChars),unit=cjk?'characters':'words';
   stat('Writing the title and tags…');
   const rules=`- title: ${tx?`between ${tn} and ${tx} characters long, counting every character, never above ${tx}. Put the main keyword near the start and make it make people curious. No clickbait lies.`:'leave it empty'}.\n- hashtags: ${hn} hashtags without the # sign and without spaces, most relevant first.\n- tags: 15 to 25 search keywords or short phrases without the # sign, the most important first, about 400 characters in total.`;
-  let title,desc,hs,tags;
-  if(t<=3&&len==='long'&&(t===0||t===3)){
-    const m=pj(await gtext(`Plan the ${p[0]} text for this video.\nVideo title: ${c.title||'(none)'}\nVideo length: ${Math.round(c.dur||0)} seconds.\nWhat the video says:\n${topic}\n\nReturn JSON only: {"title":"","hashtags":[],"tags":[],"outline":["7 short section headings in order"]}\nRules:\n${rules}\n- Write in ${lang}.`,'You output only valid JSON.',8192,.6));
-    title=String(m.title||'');hs=m.hashtags;tags=m.tags;desc=await packLong(c,Object.assign({title},m),lang,cjk,stat,p[0])}
+  let title,body,hs,tags;
+  if((t===0||t===3)&&len==='long'&&hi>450){const N=Math.max(3,Math.min(7,Math.round(((lo+hi)/2)/120)));
+    const m=pj(await gtext(`Plan the ${p[0]} text for this video.\nVideo title: ${c.title||'(none)'}\nVideo length: ${Math.round(c.dur||0)} seconds.\nWhat the video says:\n${topic}\n\nReturn JSON only: {"title":"","hashtags":[],"tags":[],"outline":["${N} short section headings in order"]}\nRules:\n${rules}\n- Write in ${lang}.`,'You output only valid JSON.',4096,.6));
+    title=String(m.title||'');hs=m.hashtags;tags=m.tags;body=await packLong(c,Object.assign({title},m),lang,stat,p[0],Math.round((lo+hi)/2))}
   else{
-    const m=pj(await gtext(`Write the post text for ${p[0]} for this video.\nStyle: ${p[3]}.\nVideo title: ${c.title||'(none)'}\nVideo length: ${Math.round(c.dur||0)} seconds.\nWhat the video says:\n${topic}\n\nReturn JSON only: {"title":"","desc":"","hashtags":[],"tags":[]}\nRules:\n${rules}\n- desc: ${lo} to ${hi} ${unit}, written in ${lang}. Plain text in short paragraphs, no markdown, do not repeat the title, do not add the hashtags to it. Use only facts from the video text or well known facts, no invented numbers, names or quotes.\n- Write everything in ${lang}.`,'You output only valid JSON.',8192,.7));
-    title=String(m.title||'');desc=String(m.desc||'');hs=m.hashtags;tags=m.tags}
+    const m=pj(await gtext(`Write the post text for ${p[0]} for this video.\nStyle: ${p[3]}.\nVideo title: ${c.title||'(none)'}\nVideo length: ${Math.round(c.dur||0)} seconds.\nWhat the video says:\n${topic}\n\nReturn JSON only: {"title":"","desc":"","hashtags":[],"tags":[]}\nRules:\n${rules}\n- desc: ${lo} to ${hi} ${unit}, written in ${lang}. Plain text in short paragraphs, no markdown, no notes or word counts, do not repeat the title, do not add the hashtags to it. Use only facts from the video text or well known facts, no invented numbers, names or quotes.\n- Write everything in ${lang}.`,'You output only valid JSON.',8192,.7));
+    title=String(m.title||'');body=packClean(m.desc);hs=m.hashtags;tags=m.tags}
   hs=(hs||[]).map(g=>String(g).replace(/^#/,'').replace(/\s+/g,'')).filter(Boolean).slice(0,t===0&&len==='long'?15:12);
-  tags=(tags||[]).map(g=>String(g).replace(/^#/,'').replace(/[<>]/g,'').trim()).filter(Boolean);tags=fitTags(tags,p[4].tg||500);
-  if(tx&&title.length>tx)title=title.slice(0,tx).replace(/\s+\S*$/,'')||title.slice(0,tx);
-  desc=desc.trim();const refs=[...new Set((c.refs||[]).filter(u=>/^https?:/.test(u)))].slice(0,12);
-  if(refs.length&&t!==5&&t!==1&&t!==2&&t!==4)desc+='\n\nImage sources:\n'+refs.join('\n');
-  if(t<=5&&hs.length&&!/#\S/.test(desc.slice(-200)))desc+='\n\n'+hs.map(g=>'#'+g).join(' ');
-  if(!tx)title='';if(!p[4].db)desc=fitChars(desc,p[4].dl);
-  return{title,desc,hashtags:hs.map(g=>t>5?g:'#'+g),tags,mode:eff}}
+  tags=(tags||[]).map(g=>String(g).replace(/^#/,'').replace(/[<>]/g,'').trim()).filter(Boolean);tags=fitTags(tags,L.tg||500);
+  if(tx&&title.length>tx)title=title.slice(0,tx).replace(/\s+\S*$/,'')||title.slice(0,tx);if(!tx)title='';
+  const cap=Math.min(L.dl,CAP_ALL),hashLine=t<=5&&hs.length&&!/#\S/.test(body.slice(-200))?'\n\n'+hs.map(g=>'#'+g).join(' '):'',tail=refBlock+hashLine;
+  body=fitBody(body.trim(),Math.max(80,cap-tail.length-4));let desc=body+tail;if(desc.length>cap)desc=fitChars(desc,cap);
+  return{title,desc,hashtags:hs.map(g=>t>5?g:'#'+g),tags,mode:len}}
 
 function bLimitInfo(t,desc){const L=PF[t][4],n=L.db?u8(desc):desc.length;return{n,max:L.dl,unit:L.db?'bytes':'characters',bad:n>L.dl}}
 function bPaint(){const t=B.tab,r=B.r[t],p=PF[t],L=p[4],bz=B.bz&&B.bz[t],ln=B.len||'auto',head=`<div class="card"><p class="mu">Pick where you want to post. The title, description, hashtags and tags are written for that place.</p><div class="row2">${navigator.share?'<button class="btn" data-x="bshare">Share to app</button>':''}<a class="btn g" href="${B.c.url}" download="${esc(B.c.name)}">Download</a></div><div class="row2" style="margin-top:10px"><button class="btn" data-x="bnp">🚀 Add logo & post</button></div><p style="margin:12px 0 0"><a href="${p[2]}" target="_blank" rel="noopener" style="color:var(--blue);font-weight:700">Open ${p[0]} upload ↗</a></p></div>`,
@@ -1293,14 +1300,14 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-x]'
   else if(a==='btab'&&$('#bili')&&$('#bili').contains(el)){bSave();B.tab=+el.dataset.i;bGen()}
   else if(a==='blen'){bSave();B.len=el.dataset.k;B.r={};B.err='';bGen()}
   else if(a==='bregen'){B.r[B.tab]=null;delete B.r[B.tab];B.err='';bGen()}
-  else if(a==='bfit'){bSave();const r=B.r[B.tab],L=PF[B.tab][4];r.desc=L.db?fitBytes(r.desc,L.dl-100):cutW(r.desc,L.dl-20);bPaint()}
+  else if(a==='bfit'){bSave();const r=B.r[B.tab],L=PF[B.tab][4];r.desc=fitChars(r.desc,L.dl-10);bPaint()}
   else if(a==='bcopy'){bSave();const r=B.r[B.tab],v=el.dataset.k==='tags'?r.tags.join(', '):el.dataset.k==='hashtags'?r.hashtags.join(' '):r[el.dataset.k];navigator.clipboard.writeText(v||'').then(()=>toast('Copied'),()=>toast('Could not copy'))}
   else if(a==='ball'){bSave();const r=B.r[B.tab];navigator.clipboard.writeText([r.title,r.desc,r.tags.length?'Tags: '+r.tags.join(', '):''].filter(Boolean).join('\n\n')).then(()=>toast('Copied'),()=>toast('Could not copy'))}
   else if(a==='bnp'){bSave();const r=B.r[B.tab],c=B.c;history.back();setTimeout(()=>npOpenWith({blob:c.blob,url:c.url,name:c.name,dur:c.dur,title:c.title,topic:c.topic,refs:c.refs,pack:r}),120)}
   else if(a==='bshare'){bSave();const r=B.r[B.tab]||{};try{const b=B.c.blob||await(await fetch(B.c.url)).blob(),f=new File([b],B.c.name,{type:b.type||'video/mp4'}),txt=[r.title,r.desc].filter(Boolean).join('\n\n');if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:r.title||'',text:txt});else toast('Sharing a video is not supported here. Use Download.')}catch{}}});
 
 /* ----- Logo & layout: logo, animated Subscribe, bell, like, comment and share icons ----- */
-const BRD={logo:'',name:'',handle:'',pos:'Top right',size:'Medium',shape:'Round',op:'100',layout:'Bottom bar',icons:['sub','bell','like'],when:'Early (from 3 s)',btn:'Subscribe',btn2:'Subscribed'};
+const BRD={exq:'Same as the original',logo:'',name:'',handle:'',pos:'Top right',size:'Medium',shape:'Round',op:'100',layout:'Bottom bar',icons:['sub','bell','like'],when:'Early (from 3 s)',btn:'Subscribe',btn2:'Subscribed'};
 const brand=()=>Object.assign({},BRD,store.get('brand',{}));
 function brandSet(k,v){const b=brand();b[k]=v;try{store.set('brand',b)}catch{toast('Could not save this. The logo may be too big.')}return b}
 const BLOGO={src:'',img:null};
@@ -1363,9 +1370,9 @@ function pvPlay(){const v=PV.v;if(!v)return;if(PV.play){v.pause();PV.play=false;
 
 /* export: draws the logo and icons on every frame and saves a new MP4 */
 async function brandAudio(url){try{const ab=await(await fetch(url)).arrayBuffer(),c=new(window.AudioContext||window.webkitAudioContext)();try{return await c.decodeAudioData(ab)}finally{c.close()}}catch{return null}}
-async function brandEnc(cv,W,H,bits){const fps=30,lvl=W*H<=921600?'42001F':W*H<=2097152?'420028':'420032',vc={codec:'avc1.'+lvl,width:W,height:H,bitrate:bits,framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:1,bitrate:96000};
+async function brandEnc(cv,W,H,bits){const fps=30,lvl=W*H<=921600?'1F':W*H<=2097152?'28':W*H<=8912896?'32':'33',vc={codec:'avc1.6400'+lvl,width:W,height:H,bitrate:bits,framerate:fps,latencyMode:'quality',avc:{format:'avc'}},ac={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:1,bitrate:96000};
   if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData&&window.OfflineAudioContext))return null;
-  const a=await VideoEncoder.isConfigSupported(vc).catch(()=>({})),b=await AudioEncoder.isConfigSupported(ac).catch(()=>({}));if(!a.supported||!b.supported)return null;
+  let a=await VideoEncoder.isConfigSupported(vc).catch(()=>({}));if(!a.supported){vc.codec='avc1.4200'+lvl;a=await VideoEncoder.isConfigSupported(vc).catch(()=>({}))}const b=await AudioEncoder.isConfigSupported(ac).catch(()=>({}));if(!a.supported||!b.supported)return null;
   const D=d=>d?(d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength)):null;let err=null,avcC=null;const vs=[],kf=[],ve=new VideoEncoder({output:(c,m)=>{const x=new Uint8Array(c.byteLength);c.copyTo(x);vs.push(x);if(c.type==='key')kf.push(vs.length);const d=D(m&&m.decoderConfig&&m.decoderConfig.description);if(d&&d.length)avcC=d},error:e=>{err=e}});ve.configure(vc);
   return{async push(i){if(err)throw err;const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(f,{keyFrame:i%60===0});f.close();while(ve.encodeQueueSize>6)await vsleep(4)},
     async finish(pcm){const au=[];let asc=new Uint8Array([0x11,0x88]);const ae=new AudioEncoder({output:(c,m)=>{const x=new Uint8Array(c.byteLength);c.copyTo(x);au.push(x);const d=D(m&&m.decoderConfig&&m.decoderConfig.description);if(d&&d.length)asc=d},error:e=>{err=e}});ae.configure(ac);
@@ -1393,9 +1400,9 @@ async function brandLive(vid,b,im,W,H,dur,bits,prog,C){if(!window.MediaRecorder|
   finally{try{if(rec.state!=='inactive')rec.stop()}catch{}try{v.pause()}catch{}}
   await stopped;try{ac.close()}catch{}return{blob:new Blob(ch,{type:mt?mt.split(';')[0]:'video/webm'}),ext:mt.includes('mp4')?'mp4':'webm'}}
 async function brandRender(vid,b,prog,C){const p=document.createElement('video');p.src=vid.url;p.muted=true;await new Promise((r,j)=>{p.onloadedmetadata=r;p.onerror=()=>j(new Error('This video could not be read'))});
-  let W=p.videoWidth,H=p.videoHeight;const dur=p.duration;if(!isFinite(dur)||dur<1)throw new Error('The video length is unknown.');const k=Math.min(1,1920/Math.max(W,H));W=Math.max(2,Math.round(W*k/2)*2);H=Math.max(2,Math.round(H*k/2)*2);
+  let W=p.videoWidth,H=p.videoHeight;const dur=p.duration;if(!isFinite(dur)||dur<1)throw new Error('The video length is unknown.');const W0=W,H0=H,xq=b.exq||'Same as the original',pick=/^\d+p$/.test(xq);if(pick){const f=parseInt(xq,10)/Math.min(W,H);W=Math.max(2,Math.round(W*f/2)*2);H=Math.max(2,Math.round(H*f/2)*2)}else{const k=Math.min(1,2560/Math.max(W,H));W=Math.max(2,Math.round(W*k/2)*2);H=Math.max(2,Math.round(H*k/2)*2)}
   try{await document.fonts.load('800 30px "Hind Siliguri"',(b.name||'')+(b.handle||'')+b.btn+b.btn2)}catch{}
-  const im=await brandImg(b),bits=Math.round(Math.min(6e6,Math.max(1.2e6,W*H*30*.08)));let r=null;
+  const im=await brandImg(b),bits=Math.round(Math.min(16e6,Math.max(1.5e6,W*H*30*.12,pick&&W*H<W0*H0?0:(vid.file?vid.file.size*8/dur*1.2:0))));let r=null;
   if(dur<=300){try{r=await brandFast(vid,b,im,W,H,dur,bits,prog,C)}catch(e){if(e.message==='Stopped'||/background/.test(e.message))throw e;r=null}}
   if(!r)r=await brandLive(vid,b,im,W,H,dur,bits,prog,C);
   return{file:new File([r.blob],(vid.name||'video').replace(/\.[^.]+$/,'')+'-logo.'+r.ext,{type:r.blob.type||'video/mp4'}),w:W,h:H,dur}}
@@ -1414,7 +1421,7 @@ async function npOpenWith(o){openTool('newpost');const N=NP();let f=o.file;if(!f
   if(await npSetVideo(f,o)){if(o.pack){N.title=(o.pack.title||'').slice(0,100);T.inp=o.pack.desc||'';N.tags=(o.pack.tags||[]).join(', ')}else if(o.title){N.title=o.title.slice(0,100);if(!T.inp)T.inp=o.title}}npPaint()}
 function brandPanel(N,V){const b=brand(),hd=`<div class="nph"><div class="ti" style="background:linear-gradient(180deg,#a78bfa,#6d28d9)">🏷️</div><div><h4>Logo &amp; layout</h4><p class="mu">Your logo and moving Subscribe, bell, like, comment and share icons.</p></div></div>`,
   op=(k,a)=>`<select class="bf" data-b="${k}">${a.map(z=>`<option ${String(b[k])===z?'selected':''}>${z}</option>`).join('')}</select>`;
-  if(V.branded)return `<div class="card">${hd}<div class="mpv"><video src="${V.url}" controls playsinline></video></div><p class="mu">Your logo and icons are in this video. This is the one that will be posted.</p><div class="sugg"><button data-x="brundo">↩ Use the original video</button></div></div>`;
+  if(V.branded)return `<div class="card">${hd}<div class="mpv"><video src="${V.url}" controls playsinline></video></div><p class="mu">Your logo and icons are in this video${V.origSize?' ('+(V.origSize/1048576).toFixed(1)+' MB → '+(V.file.size/1048576).toFixed(1)+' MB, '+V.w+'×'+V.h+')':''}. This is the one that will be posted.</p><div class="sugg"><button data-x="brundo">↩ Use the original video</button></div></div>`;
   return `<div class="card">${hd}<div class="bvw"><canvas id="bpv" width="320" height="180"></canvas></div><div class="row2" style="margin-top:8px"><button class="chip" id="bpp" data-x="bppl">▶ Play preview</button><span class="mu" id="bpt">0:00</span></div><input type="range" id="bpr" min="0" max="${Math.max(1,V.dur).toFixed(1)}" step="0.1" value="${Math.min(4.5,V.dur/2).toFixed(1)}" style="padding:0;border:0" aria-label="Preview time">
   <label class="mu"><b>Your logo</b> (PNG or JPG from your phone)</label><input type="file" id="blogo" accept="image/*">${b.logo?'<p class="mu">Your logo is saved on this phone.</p><div class="sugg"><button data-x="brlogo">Remove logo</button></div>':''}
   <label class="mu">Channel name</label><input class="bf" data-b="name" value="${esc(b.name)}" placeholder="Your channel or page name"><label class="mu">Handle</label><input class="bf" data-b="handle" value="${esc(b.handle)}" placeholder="@yourname">
@@ -1423,12 +1430,13 @@ function brandPanel(N,V){const b=brand(),hd=`<div class="nph"><div class="ti" st
   <label class="mu">Icons that move</label><div class="icg">${[['sub','Subscribe'],['bell','Bell'],['like','Like'],['comment','Comment'],['share','Share']].map(z=>`<label><input type="checkbox" class="bfi" data-i="${z[0]}" ${(b.icons||[]).includes(z[0])?'checked':''}>${z[1]}</label>`).join('')}</div>
   <label class="mu">When do they show?</label>${op('when',['Early (from 3 s)','Every 30 seconds','At the end (last 8 s)','Always (repeats)'])}
   <label class="mu">Button text</label><input class="bf" data-b="btn" value="${esc(b.btn)}"><label class="mu">Text after the tap</label><input class="bf" data-b="btn2" value="${esc(b.btn2)}">
+  <label class="mu">Export quality</label>${op('exq',['Same as the original','1080p','720p','480p'])}<p class="mu">Same as the original keeps the size and sharpness. The file may grow by a few MB because the logo is drawn on every picture.</p>
   <button class="btn" data-x="brapply" style="margin-top:12px">Add to the video now</button><p class="mu">Or just press Send post. The logo is added first, then the video is posted. It takes about as long as the video.</p></div>`}
 function npPaint(){T.noSync=1;paint()}
 function npView(){if(T.noSync)T.noSync=0;else{keep();npSync()}const N=NP(),A=accs(),V=N.vid,kind=npKind(),log=store.get('plog',[]),
   hd=(bg,ic,t,s)=>`<div class="nph"><div class="ti" style="background:${bg}">${ic}</div><div><h4>${t}</h4><p class="mu">${s}</p></div></div>`;
   let media;
-  if(V)media=`<div class="mpv"><video src="${V.url}" controls playsinline></video></div><p class="mu">${esc(V.name)} · ${mmss(V.dur)} · ${(V.file.size/1048576).toFixed(1)} MB${V.branded?' · logo added':''}</p><div class="sugg"><button data-x="npdel">✕ Remove</button><button data-x="nplib">Saved videos</button></div>`;
+  if(V)media=`<div class="mpv"><video src="${V.url}" controls playsinline></video></div><p class="mu">${esc(V.name)} · ${mmss(V.dur)} · ${(V.file.size/1048576).toFixed(1)} MB${V.branded?' · logo added':''}</p><div class="sugg"><button data-x="npdl">⬇ Download</button><button data-x="npdel">✕ Remove</button><button data-x="nplib">Saved videos</button></div>`;
   else if(N.img)media=`<div class="mpv"><img src="${N.img.url}" alt="Your picture"></div><p class="mu">${esc(N.img.name)}</p><div class="sugg"><button data-x="npdel">✕ Remove</button></div>`;
   else media=`<label class="dz"><input type="file" id="npfile" accept="image/*,video/*"><div class="pl2">+</div><b>Add photos and videos</b><span class="mu">One file makes one post. A video can get your logo and moving icons before it goes out.</span></label><div class="sugg"><button data-x="nplib">Pick from my saved videos</button></div>`;
   const vids=LIB.filter(x=>x.kind==='video'||x.kind==='short'),libp=N.lib?`<p class="mu">Your saved videos</p><div class="lh">${vids.length?vids.map(x=>`<button data-x="nppick" data-id="${x.id}"><img src="${x.thumb||''}" alt="">${esc((x.title||x.name).slice(0,28))}</button>`).join(''):'<span class="mu">No saved videos yet. Make one in Video Maker or Shorts Maker.</span>'}</div>`:'';
@@ -1478,7 +1486,7 @@ async function postYT(ac,file,m,onP){const d=ac.d||{};if(!d.token||d.exp<Date.no
   if(r.status>=400)throw new Error((r.json&&r.json.error&&r.json.error.message)||'YouTube said '+r.status);if(!r.loc)throw new Error('YouTube did not give an upload address.');
   const u=await xhr('PUT',r.loc,file,{'Content-Type':file.type||'video/mp4'},onP);if(u.status>=400||!u.json||!u.json.id)throw new Error((u.json&&u.json.error&&u.json.error.message)||'YouTube said '+u.status);return u.json}
 async function brandApply(inner){const N=NP(),V=N.vid;if(!V||V.branded||(N.run&&!inner))return false;npSync();keep();const b=brand(),C={stop:false};if(!inner){N.run={l:'Adding your logo…',pct:0,C};paint()}else if(N.run)N.run.C=C;
-  try{const r=await brandRender(V,b,(p,l)=>npProg(l||'Adding your logo…',Math.round(Math.min(1,p)*100)),C);N.vid0=V;N.vid={file:r.file,url:URL.createObjectURL(r.file),name:r.file.name,dur:r.dur,w:r.w,h:r.h,branded:true};N.ov=true;return true}
+  try{const r=await brandRender(V,b,(p,l)=>npProg(l||'Adding your logo…',Math.round(Math.min(1,p)*100)),C);N.vid0=V;N.vid={file:r.file,url:URL.createObjectURL(r.file),name:r.file.name,dur:r.dur,w:r.w,h:r.h,branded:true,origSize:V.file.size};N.ov=true;return true}
   catch(e){if(e.message!=='Stopped')toast('Could not add the logo. '+e.message);return false}
   finally{if(!inner){N.run=null;if(T.np===N)paint()}}}
 async function sendNP(){keep();npSync();const N=NP();if(N.run)return;const text=(T.inp||'').trim(),kind=npKind(),A=accs(),sel=(N.sel||[]).map(id=>A.find(x=>x.id===id)).filter(Boolean);
@@ -1492,7 +1500,7 @@ async function sendNP(){keep();npSync();const N=NP();if(N.run)return;const text=
       const P=PL.find(x=>x[0]===ac.p)||[ac.p,ac.p],nm=P[1]+' · '+ac.name,st=npState(ac,kind),base=Math.round((k-1)/sel.length*100),sub=f=>npProg(`Posting ${k} of ${sel.length}: ${nm}… ${Math.round(f*100)}%`,base+Math.round(f*100/sel.length));
       npProg(`Posting ${k} of ${sel.length}: ${nm}…`,base);if(st[0]==='off'){out.push('⏭ '+nm+': skipped, '+st[1]);continue}
       try{let note='';
-        if(ac.p==='yt'){const title=(N.title||text.split('\n')[0]||N.vid.name).trim(),tags=(N.tags||'').split(',').map(x=>x.trim()).filter(Boolean),j=await postYT(ac,file,{title,desc:text,tags,at},sub);note=' https://youtu.be/'+j.id}
+        if(ac.p==='yt'){const title=(N.title||text.split('\n')[0]||N.vid.name).trim(),tags=(N.tags||'').split(',').map(x=>x.trim()).filter(Boolean),j=await postYT(ac,file,{title,desc:text,tags,at},sub);note=' https://youtu.be/'+j.id+(u8(text)>4900?' (the description was shortened to fit the YouTube limit)':'')}
         else if(ac.p==='fb'){const j=await postFB2(ac.d,text,file,N.title,(N.link||'').trim(),at,sub),pid=j.post_id||j.id;
           if(N.fc&&(N.fct||'').trim()&&pid&&!at){try{const fd=new FormData();fd.append('access_token',ac.d.t);fd.append('message',N.fct.trim());const c=await xhr('POST',GRAPH+pid+'/comments',fd);if(c.json&&c.json.error)note=' (first comment failed: '+c.json.error.message+')'}catch(e){note=' (first comment failed)'}}else if(N.fc&&at)note=' (a first comment cannot be added to a scheduled post)'}
         else if(at){out.push('⏭ '+nm+': skipped, it needs a server to wait');continue}
@@ -1696,6 +1704,14 @@ $('#tool').addEventListener('change',e=>{if(T.id!=='voice')return;const t=e.targ
   if(t.id==='vsrcf'){keep();vSetSrc(f);paint()}else if(t.id==='vimgf'){keep();T.vimg=f||null;T.vimgu=f?URL.createObjectURL(f):'';paint()}
   else if(t.id==='vcvf'&&f){keep();f.text().then(s=>{const g=/-->/.test(s)?vParseSrt(s):[];T.opts.cvtxt=g.length?g.map(x=>x.t).join('\n'):s;if(g.length)T.vsegs=g;paint()})}});
 
+
+
+/* ===== v11: video size choices, sharper logo export, title that leaves after a few seconds ===== */
+function vDims(ratio,q){const S={'480p':480,'720p':720,'1080p':1080}[q]||720,e=v=>Math.round(v/2)*2;return ratio==='16:9'?[e(S*16/9),S]:ratio==='1:1'?[S,S]:ratio==='4:5'?[S,e(S*5/4)]:[S,e(S*16/9)]}
+const vBits=(W,H)=>Math.round(Math.min(12e6,Math.max(1.2e6,W*H*30*.13)));
+const vLvl=(W,H)=>W*H<=921600?'42001F':W*H<=2097152?'420028':'420032';
+function vImgSize(r,W,H){const b=VIMG[r],f=Math.max(1,Math.min(2,Math.min(W,H)/Math.min(b[0],b[1])));return[Math.round(b[0]*f),Math.round(b[1]*f)]}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-x="npdl"]');if(!el||!T.np||!T.np.vid)return;const a=document.createElement('a');a.href=T.np.vid.url;a.download=T.np.vid.name;document.body.appendChild(a);a.click();a.remove()});
 
 applyTheme();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
