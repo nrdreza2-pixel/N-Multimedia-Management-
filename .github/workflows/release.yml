@@ -1,0 +1,83 @@
+name: Deploy site and build APK
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip', 'admin.html', 'config.js', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack newest zip
+        run: |
+          ZIP=$(ls *.zip | sort -V | tail -1)
+          unzip -q "$ZIP" -d /tmp/x
+          mkdir site
+          cp -r "$(dirname "$(find /tmp/x -name index.html | head -1)")"/. site/
+          for f in admin.html config.js; do if [ -f $f ]; then cp $f site/; fi; done
+          echo "VER=$(jq -r .version site/version.json)" >> $GITHUB_ENV
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: pages
+        uses: actions/deploy-pages@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Signing key (created once)
+        env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}' }
+        run: |
+          [ ${#SIGN_PASS} -ge 16 ] || { echo "Add a SIGN_PASS secret of 16+ characters"; exit 1; }
+          if [ ! -f release.p12 ]; then
+            keytool -genkeypair -storetype PKCS12 -keystore release.p12 -alias nmm -keyalg RSA -keysize 4096 -validity 10000 -storepass "$SIGN_PASS" -dname CN=NMM
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git add release.p12 && git commit -m "Add signing key" && git push
+          fi
+          keytool -list -v -keystore release.p12 -storepass "$SIGN_PASS" | grep SHA256:
+      - name: Create Android project
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
+          URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          mkdir -p and/app/src/main/res/mipmap-xxxhdpi
+          rsvg-convert -w 192 -h 192 site/icon.svg -o and/app/src/main/res/mipmap-xxxhdpi/ic.png
+          cat > and/settings.gradle <<G
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          G
+          echo "android.useAndroidX=true" > and/gradle.properties
+          cat > and/app/build.gradle <<G
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'app.nmm.multimedia'
+            compileSdk 34
+            defaultConfig { applicationId 'app.nmm.multimedia'; minSdk 21; targetSdk 34; versionCode ${GITHUB_RUN_NUMBER}; versionName '${VER}' }
+            signingConfigs { release { storeFile file('../../release.p12'); storePassword System.getenv('SIGN_PASS'); keyAlias 'nmm'; keyPassword System.getenv('SIGN_PASS') } }
+            buildTypes { release { signingConfig signingConfigs.release } }
+          }
+          dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
+          G
+          cat > and/app/src/main/AndroidManifest.xml <<G
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="N Multimedia" android:icon="@mipmap/ic">
+              <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+                <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="$URL"/>
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          G
+      - name: Build and publish release
+        env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}', GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gradle -p and assembleRelease
+          cp and/app/build/outputs/apk/release/app-release.apk "N-Multimedia-$VER.apk"
+          gh release create "v$VER" "N-Multimedia-$VER.apk" --title "N Multimedia $VER" --notes "$(jq -r .notes site/version.json)" || gh release upload "v$VER" "N-Multimedia-$VER.apk" --clobber
