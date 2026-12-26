@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin – N Multimedia</title>
+<style>body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;color-scheme:light dark}input,button{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;font-size:16px}a{display:block;padding:8px 0}</style></head><body>
+<h2>অ্যাডমিন</h2>
+<p>তথ্য বসিয়ে config.js ডাউনলোড করুন, তারপর রিপোজিটরির মূল জায়গায় আপলোড করুন।</p>
+<input id="smartlink" placeholder="Adsterra Smartlink">
+<input id="apiKey" placeholder="Firebase apiKey">
+<input id="authDomain" placeholder="authDomain">
+<input id="projectId" placeholder="projectId">
+<input id="appId" placeholder="appId">
+<button id="dl">config.js ডাউনলোড</button>
+<a id="up">ফাইল আপলোড</a><a id="ac">বিল্ডের অবস্থা</a><a id="re">APK ডাউনলোড (Releases)</a>
+<script>
+const v=i=>document.getElementById(i).value.trim();
+document.getElementById('dl').onclick=()=>{
+  const c={smartlink:v('smartlink'),firebase:{apiKey:v('apiKey'),authDomain:v('authDomain'),projectId:v('projectId'),appId:v('appId')}};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['window.NMM_CONFIG = '+JSON.stringify(c,null,2)+';\n'],{type:'text/javascript'}));
+  a.download='config.js';a.click()};
+const repo='https://github.com/'+location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1];
+up.href=repo+'/upload/main';ac.href=repo+'/actions';re.href=repo+'/releases/latest';
+</script></body></html>
