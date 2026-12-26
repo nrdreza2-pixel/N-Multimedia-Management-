@@ -1,15 +1,14 @@
-name: Deploy site and build APK
+name: Publish site and APK
 on:
   push:
     branches: [main]
     paths: ['*.zip', 'admin.html', 'config.js', '.github/workflows/release.yml']
   workflow_dispatch:
-permissions: { contents: write, pages: write, id-token: write }
+permissions: { contents: write }
 concurrency: { group: release, cancel-in-progress: false }
 jobs:
   release:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - name: Unpack newest zip
@@ -18,12 +17,10 @@ jobs:
           unzip -q "$ZIP" -d /tmp/x
           mkdir site
           cp -r "$(dirname "$(find /tmp/x -name index.html | head -1)")"/. site/
-          for f in admin.html config.js; do if [ -f $f ]; then cp $f site/; fi; done
+          if [ -f config.js ]; then cp config.js site/; fi
+          rm -f site/README.md site/admin.html
+          grep -q 'AIza' site/config.js || { echo "config.js with Firebase settings is missing"; exit 1; }
           echo "VER=$(jq -r .version site/version.json)" >> $GITHUB_ENV
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: site }
-      - id: pages
-        uses: actions/deploy-pages@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -38,11 +35,19 @@ jobs:
             git config user.email github-actions@users.noreply.github.com
             git add release.p12 && git commit -m "Add signing key" && git push
           fi
-          keytool -list -v -keystore release.p12 -storepass "$SIGN_PASS" | grep SHA256:
+          FP=$(keytool -list -v -keystore release.p12 -storepass "$SIGN_PASS" | awk '/SHA256:/{print $2; exit}')
+          mkdir -p site/.well-known
+          echo "[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"android_app\",\"package_name\":\"app.nmm.multimedia\",\"sha256_cert_fingerprints\":[\"$FP\"]}}]" > site/.well-known/assetlinks.json
+      - name: Publish website to Firebase
+        env: { SA: '${{ secrets.FIREBASE_SA }}' }
+        run: |
+          echo "$SA" > /tmp/sa.json
+          echo '{"hosting":{"public":"site","ignore":[],"headers":[{"source":"**","headers":[{"key":"Cache-Control","value":"no-cache"}]}]}}' > firebase.json
+          GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json npx -y firebase-tools@13 deploy --only hosting --project n-multimedia
       - name: Create Android project
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
-          URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          URL="https://n-multimedia.web.app/"
           mkdir -p and/app/src/main/res/mipmap-xxxhdpi
           rsvg-convert -w 192 -h 192 site/icon.svg -o and/app/src/main/res/mipmap-xxxhdpi/ic.png
           cat > and/settings.gradle <<G
@@ -65,6 +70,7 @@ jobs:
           cat > and/app/src/main/AndroidManifest.xml <<G
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <application android:label="N Multimedia" android:icon="@mipmap/ic">
+              <meta-data android:name="asset_statements" android:value="[{&quot;relation&quot;:[&quot;delegate_permission/common.handle_all_urls&quot;],&quot;target&quot;:{&quot;namespace&quot;:&quot;web&quot;,&quot;site&quot;:&quot;https://n-multimedia.web.app&quot;}}]"/>
               <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
                 <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="$URL"/>
                 <intent-filter>
@@ -76,8 +82,9 @@ jobs:
           </manifest>
           G
       - name: Build and publish release
-        env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}', GH_TOKEN: '${{ github.token }}' }
+        env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}', GH_TOKEN: '${{ secrets.DL_TOKEN }}' }
         run: |
           gradle -p and assembleRelease
           cp and/app/build/outputs/apk/release/app-release.apk "N-Multimedia-$VER.apk"
-          gh release create "v$VER" "N-Multimedia-$VER.apk" --title "N Multimedia $VER" --notes "$(jq -r .notes site/version.json)" || gh release upload "v$VER" "N-Multimedia-$VER.apk" --clobber
+          R="$GITHUB_REPOSITORY_OWNER/N-Multimedia-App"
+          gh release create "v$VER" -R "$R" "N-Multimedia-$VER.apk" --title "N Multimedia $VER" --notes "$(jq -r .notes site/version.json)" || gh release upload "v$VER" -R "$R" "N-Multimedia-$VER.apk" --clobber
