@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "202059887423",
+    "project_id": "n-multimedia",
+    "storage_bucket": "n-multimedia.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:202059887423:android:658541e1e827646951d98a",
+        "android_client_info": {
+          "package_name": "app.nmm.multimedia"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "202059887423-ej4d9nms95t7tcarn7ths90nebk0lu6q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4hp43UTVjs8afc5UKHsmoO5jcMsIci8U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "202059887423-ej4d9nms95t7tcarn7ths90nebk0lu6q.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
