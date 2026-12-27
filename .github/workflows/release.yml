@@ -1,90 +1,61 @@
-name: Publish site and APK
+name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ['*.zip', 'admin.html', 'config.js', '.github/workflows/release.yml']
+    paths: ['*.zip', 'google-services.json', 'config.js', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions: { contents: write }
-concurrency: { group: release, cancel-in-progress: false }
 jobs:
-  release:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack newest zip
-        run: |
-          ZIP=$(ls *.zip | sort -V | tail -1)
-          unzip -q "$ZIP" -d /tmp/x
-          mkdir site
-          cp -r "$(dirname "$(find /tmp/x -name index.html | head -1)")"/. site/
-          if [ -f config.js ]; then cp config.js site/; fi
-          rm -f site/README.md site/admin.html
-          grep -q 'AIza' site/config.js || { echo "config.js with Firebase settings is missing"; exit 1; }
-          echo "VER=$(jq -r .version site/version.json)" >> $GITHUB_ENV
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.7' }
-      - name: Signing key (created once)
-        env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}' }
+      - name: Show signing fingerprint
+        env: { P: '${{ secrets.SIGN_PASS }}' }
         run: |
-          [ ${#SIGN_PASS} -ge 16 ] || { echo "Add a SIGN_PASS secret of 16+ characters"; exit 1; }
-          if [ ! -f release.p12 ]; then
-            keytool -genkeypair -storetype PKCS12 -keystore release.p12 -alias nmm -keyalg RSA -keysize 4096 -validity 10000 -storepass "$SIGN_PASS" -dname CN=NMM
-            git config user.name github-actions
-            git config user.email github-actions@users.noreply.github.com
-            git add release.p12 && git commit -m "Add signing key" && git push
+          SHA1=$(keytool -list -v -keystore release.p12 -storepass "$P" | awk '/SHA1:/{print $2; exit}')
+          echo "## SHA-1: $SHA1" >> $GITHUB_STEP_SUMMARY
+          if ! grep -q app.nmm.multimedia google-services.json 2>/dev/null; then
+            echo "Add this SHA-1 in Firebase, then upload google-services.json" >> $GITHUB_STEP_SUMMARY
+            exit 1
           fi
-          FP=$(keytool -list -v -keystore release.p12 -storepass "$SIGN_PASS" | awk '/SHA256:/{print $2; exit}')
-          mkdir -p site/.well-known
-          echo "[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"android_app\",\"package_name\":\"app.nmm.multimedia\",\"sha256_cert_fingerprints\":[\"$FP\"]}}]" > site/.well-known/assetlinks.json
-      - name: Publish website to Firebase
-        env: { SA: '${{ secrets.FIREBASE_SA }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Unpack newest zip
         run: |
-          echo "$SA" > /tmp/sa.json
-          echo '{"hosting":{"public":"site","ignore":[],"headers":[{"source":"**","headers":[{"key":"Cache-Control","value":"no-cache"}]}]}}' > firebase.json
-          GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json npx -y firebase-tools@13 deploy --only hosting --project n-multimedia
+          unzip -oq "$(ls n-multimedia-v*.zip | sort -V | tail -1)" -d app
+          if [ -f config.js ]; then cp config.js app/www/; fi
+          cp google-services.json app/
       - name: Create Android project
+        working-directory: app
         run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+          G=android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode $(node -p "require('./package.json').build")/" $G
+          sed -i "s/versionName \"[^\"]*\"/versionName \"$(node -p "require('./package.json').version")\"/" $G
+          cp google-services.json android/app/
+          sed -i 's/^ext {/ext {\n    rgcfaIncludeGoogle = true/' android/variables.gradle
+          grep -q rgcfaIncludeGoogle android/variables.gradle
           sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
-          URL="https://n-multimedia.web.app/"
-          mkdir -p and/app/src/main/res/mipmap-xxxhdpi
-          rsvg-convert -w 192 -h 192 site/icon.svg -o and/app/src/main/res/mipmap-xxxhdpi/ic.png
-          cat > and/settings.gradle <<G
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          include ':app'
-          G
-          echo "android.useAndroidX=true" > and/gradle.properties
-          cat > and/app/build.gradle <<G
-          plugins { id 'com.android.application' version '8.5.2' }
+          rm -rf android/app/src/main/res/mipmap-*
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          for n in ic_launcher ic_launcher_round; do rsvg-convert -w 192 -h 192 www/icon.svg -o android/app/src/main/res/mipmap-xxxhdpi/$n.png; done
+          cat >> $G <<'G'
           android {
-            namespace 'app.nmm.multimedia'
-            compileSdk 34
-            defaultConfig { applicationId 'app.nmm.multimedia'; minSdk 21; targetSdk 34; versionCode ${GITHUB_RUN_NUMBER}; versionName '${VER}' }
-            signingConfigs { release { storeFile file('../../release.p12'); storePassword System.getenv('SIGN_PASS'); keyAlias 'nmm'; keyPassword System.getenv('SIGN_PASS') } }
-            buildTypes { release { signingConfig signingConfigs.release } }
+              signingConfigs { up { storeFile file(System.getenv("GITHUB_WORKSPACE") + "/release.p12"); storePassword System.getenv("SIGN_PASS"); keyAlias "nmm"; keyPassword System.getenv("SIGN_PASS") } }
+              buildTypes { release { signingConfig signingConfigs.up } }
           }
-          dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
           G
-          cat > and/app/src/main/AndroidManifest.xml <<G
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="N Multimedia" android:icon="@mipmap/ic">
-              <meta-data android:name="asset_statements" android:value="[{&quot;relation&quot;:[&quot;delegate_permission/common.handle_all_urls&quot;],&quot;target&quot;:{&quot;namespace&quot;:&quot;web&quot;,&quot;site&quot;:&quot;https://n-multimedia.web.app&quot;}}]"/>
-              <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
-                <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="$URL"/>
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN"/>
-                  <category android:name="android.intent.category.LAUNCHER"/>
-                </intent-filter>
-              </activity>
-            </application>
-          </manifest>
-          G
-      - name: Build and publish release
+      - name: Build and publish
+        working-directory: app
         env: { SIGN_PASS: '${{ secrets.SIGN_PASS }}', GH_TOKEN: '${{ secrets.DL_TOKEN }}' }
         run: |
-          gradle -p and assembleRelease
-          cp and/app/build/outputs/apk/release/app-release.apk "N-Multimedia-$VER.apk"
+          (cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon)
+          V=$(node -p "require('./package.json').version")
+          cp android/app/build/outputs/apk/release/app-release.apk "N-Multimedia-$V.apk"
           R="$GITHUB_REPOSITORY_OWNER/N-Multimedia-App"
-          gh release create "v$VER" -R "$R" "N-Multimedia-$VER.apk" --title "N Multimedia $VER" --notes "$(jq -r .notes site/version.json)" || gh release upload "v$VER" -R "$R" "N-Multimedia-$VER.apk" --clobber
+          gh release create "v$V" "N-Multimedia-$V.apk" -R "$R" --title "N Multimedia $V" --notes "v$V" --latest || gh release upload "v$V" "N-Multimedia-$V.apk" -R "$R" --clobber
